@@ -308,7 +308,12 @@
     }
   </style>
   <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./pwa-192x192.png">
   <meta name="theme-color" content="#3b5998">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="출하시스템">
 </head>
 <body>
 
@@ -718,7 +723,7 @@
       </div>
       <div style="font-size:13px; color:#334155; line-height:1.5; margin-bottom:12px;">
         구글 스프레드시트와 연동할 <b>Google Apps Script 웹 앱 URL</b>(<code>.../exec</code>)을 입력해 주세요.<br>
-        <span style="font-size:12px; color:#64748b;">(최초 1회만 입력하면 브라우저에 자동 저장됩니다.)</span>
+        <span style="font-size:12px; color:#64748b;">(기본 연결 주소가 자동 설정되어 있습니다.)</span>
       </div>
       <div class="form-group">
         <label style="font-weight:700;">Apps Script 웹 앱 URL</label>
@@ -734,12 +739,42 @@
 
   <script>
     // ==========================================
-    // [GitHub Pages] Apps Script 백엔드 HTTP 브릿지 (CORS Preflight-Free)
+    // [GitHub Pages PWA] Service Worker 등록 & 앱 설치 프롬프트 + Apps Script 브릿지
     // ==========================================
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function() {
+        navigator.serviceWorker.register('./sw.js').catch(function(err) {
+          console.log('SW registration skipped:', err);
+        });
+      });
+    }
+
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', function(e) {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('btnInstallPwa');
+      if (btn) btn.style.display = 'inline-flex';
+    });
+
+    window.installPwaApp = async function() {
+      if (!deferredInstallPrompt) {
+        alert('브라우저 메뉴(⋮ 또는 공유 버튼)에서 [홈 화면에 추가] 또는 [앱 설치]를 눌러 설치할 수 있습니다.');
+        return;
+      }
+      deferredInstallPrompt.prompt();
+      try {
+        await deferredInstallPrompt.userChoice;
+      } catch (e) {}
+      deferredInstallPrompt = null;
+      const btn = document.getElementById('btnInstallPwa');
+      if (btn) btn.style.display = 'none';
+    };
+
     (function() {
       const STORAGE_KEY = 'ANR_GAS_WEBAPP_URL';
+      const DEFAULT_URL = 'https://script.google.com/macros/s/AKfycbxIvw0h4lEj4-2vo5iVboMqV8Vk30dUb2Jr19zs5e0De3acB1PUFYZolCnzI1XoEcBN/exec';
 
-      // URL 파라미터(?gasUrl=...)가 있으면 자동 저장
       try {
         const params = new URLSearchParams(window.location.search);
         const qUrl = params.get('gasUrl');
@@ -749,7 +784,7 @@
       } catch (e) {}
 
       function getGasUrl() {
-        return (localStorage.getItem(STORAGE_KEY) || '').trim();
+        return (localStorage.getItem(STORAGE_KEY) || DEFAULT_URL).trim();
       }
 
       window.openGasSetupModal = function() {
@@ -784,7 +819,7 @@
             msgEl.textContent = '✅ 연결 성공! (' + (data.message || 'API 정상') + ')';
           } else {
             msgEl.style.color = '#dc2626';
-            msgEl.textContent = '⚠️ 응답 형식 확인 필요 (Code.gs 최신 버전 배포 여부 확인)';
+            msgEl.textContent = '⚠️ 응답 형식 확인 필요';
           }
         } catch (err) {
           msgEl.style.color = '#dc2626';
@@ -827,7 +862,6 @@
         } else if (fnName === 'apiGetManagerShipments') {
           fetchPromise = fetch(baseUrl + sep + 'action=shipments&manager=' + encodeURIComponent(arg || '전체') + '&force=1');
         } else if (POST_ACTIONS[fnName]) {
-          // text/plain 사용으로 CORS Preflight(OPTIONS) 우회
           fetchPromise = fetch(baseUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -844,7 +878,7 @@
             try {
               data = JSON.parse(text);
             } catch (e) {
-              throw new Error('서버 응답이 JSON이 아닙니다. Apps Script에 최신 Code.gs를 새 버전으로 배포했는지 확인해 주세요.');
+              throw new Error('서버 연결 확인 필요: Apps Script 배포 설정에서 [실행 주체: 나 / 액세스: 모든 사용자]로 설정되어 있는지 확인해 주세요.');
             }
             if (!res.ok) throw new Error(data.message || ('HTTP ' + res.status));
             if (typeof onSuccess === 'function') onSuccess(data);
