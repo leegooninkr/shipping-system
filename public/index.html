@@ -1,0 +1,2681 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>앤로보틱스 부품 수불 관리 시스템</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <!-- QR Code Scanning Engines: jsQR & html5-qrcode (defer for faster initial page load) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      --primary: #3b5998;
+      --primary-dark: #2d4373;
+      --success: #28a745;
+      --warning: #f39c12;
+      --danger: #e74c3c;
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --text: #2c3e50;
+      --text-muted: #7f8c8d;
+      --border: #e2e8f0;
+      --radius: 12px;
+      --shadow: 0 4px 12px rgba(0,0,0,0.06);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", Arial, sans-serif; background: var(--bg); color: var(--text); padding-bottom: 80px; }
+
+    header { background: var(--primary); color: white; padding: 12px 16px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: flex; justify-content: space-between; align-items: center; }
+    .header-title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+    .header-controls { display: flex; align-items: center; gap: 8px; }
+
+    /* Header Manager Autocomplete Input */
+    .header-manager-box { position: relative; }
+    .manager-input {
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.4);
+      background: rgba(255,255,255,0.95);
+      color: var(--primary-dark);
+      outline: none;
+      width: 120px;
+      text-align: center;
+      transition: all 0.2s;
+    }
+    .manager-input:focus {
+      background: #ffffff;
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.8);
+      border-color: #fff;
+    }
+
+    /* Manager Autocomplete Dropdown */
+    .manager-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 150px;
+      max-height: 240px;
+      overflow-y: auto;
+      background: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+      border: 1px solid var(--border);
+      z-index: 1000;
+      display: none;
+    }
+    .manager-dropdown-item {
+      padding: 10px 14px;
+      font-size: 13px;
+      color: var(--text);
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      font-weight: 600;
+      text-align: left;
+      transition: background 0.15s;
+    }
+    .manager-dropdown-item:last-child { border-bottom: none; }
+    .manager-dropdown-item:active, .manager-dropdown-item:hover {
+      background: #ebf3ff;
+      color: var(--primary);
+    }
+
+    .nav-tabs { display: flex; background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 10px; overflow-x: auto; position: sticky; top: 58px; z-index: 90; }
+    .tab-btn { flex: 1; min-width: 110px; padding: 14px 10px; text-align: center; font-size: 14px; font-weight: 600; color: var(--text-muted); background: none; border: none; border-bottom: 3px solid transparent; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+    .container { max-width: 900px; margin: 16px auto; padding: 0 16px; }
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    .card-list { display: flex; flex-direction: column; gap: 12px; }
+    .part-card { background: var(--surface); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+    .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+    .card-title { font-size: 16px; font-weight: 700; color: var(--text); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .card-badge { font-size: 12px; padding: 3px 8px; border-radius: 12px; font-weight: 600; background: #e8f4fd; color: #1e88e5; white-space: nowrap; }
+    .card-info { font-size: 13px; color: var(--text-muted); line-height: 1.6; margin-bottom: 12px; }
+    .card-info b { color: var(--text); }
+    .card-actions { display: flex; gap: 8px; }
+
+    .btn { padding: 10px; border-radius: 8px; font-size: 14px; font-weight: 600; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 0.2s; }
+    .btn:active { opacity: 0.8; }
+    .btn-use { flex: 1; background: #2ecc71; color: white; }
+    .btn-return { flex: 1; background: #f39c12; color: white; }
+    .btn-primary { background: var(--primary); color: white; width: 100%; padding: 14px; font-size: 16px; border-radius: 10px; }
+    .btn-secondary { background: #e2e8f0; color: var(--text); padding: 10px 16px; border-radius: 8px; font-weight: 600; border: none; cursor: pointer; }
+    .btn-delete-row { background: #fee2e2; color: #dc2626; border: none; border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: 600; cursor: pointer; }
+
+    .form-box { background: var(--surface); padding: 20px; border-radius: var(--radius); box-shadow: var(--shadow); }
+    .form-group { margin-bottom: 16px; position: relative; }
+    .form-group label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; color: var(--text); }
+    .form-control { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; outline: none; background: #fff; }
+    .form-control:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59,89,152,0.15); }
+
+    /* Part Autocomplete Search Dropdown */
+    .part-search-dropdown {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+      max-height: 250px;
+      overflow-y: auto;
+      z-index: 500;
+      margin-top: 4px;
+      display: none;
+    }
+    .part-search-item {
+      padding: 10px 12px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s;
+    }
+    .part-search-item:last-child { border-bottom: none; }
+    .part-search-item:active, .part-search-item:hover { background: #f8fafc; }
+    .psi-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 3px; }
+    .psi-details { font-size: 12px; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .part-search-empty { padding: 14px; text-align: center; font-size: 13px; color: var(--text-muted); background: #fafafa; }
+
+    /* Photo Upload Box */
+    .photo-upload-box { border: 2px dashed #cbd5e1; border-radius: 10px; padding: 14px; text-align: center; background: #f8fafc; cursor: pointer; position: relative; }
+    .photo-preview { max-width: 100%; max-height: 200px; border-radius: 8px; margin-top: 10px; display: none; object-fit: contain; }
+
+    .part-item-block { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-bottom: 14px; position: relative; }
+    .item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 14px; font-weight: 700; color: var(--primary-dark); }
+    .item-row { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; margin-bottom: 8px; }
+    @media (max-width: 600px) { .item-row { grid-template-columns: 1fr; } }
+    .stock-badge-notice { font-size: 12px; color: #27ae60; font-weight: 600; margin-bottom: 8px; min-height: 16px; }
+
+    /* Used Part Toggle Button (중고 버튼 단독 토글) */
+    .part-type-selector { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .btn-type-used {
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      border: 1.5px solid #cbd5e1;
+      background: #ffffff;
+      color: #64748b;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-type-used:active { transform: scale(0.97); }
+    .btn-type-used.active {
+      background: #d97706;
+      color: #ffffff;
+      border-color: #b45309;
+      box-shadow: 0 2px 8px rgba(217,119,6,0.3);
+    }
+
+    .tag-used { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; font-size: 11px; padding: 2px 8px; border-radius: 6px; font-weight: 700; display: inline-block; }
+    .tag-normal { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; font-size: 11px; padding: 2px 8px; border-radius: 6px; font-weight: 700; display: inline-block; }
+
+    /* Category Filter Pills in MyParts Tab */
+    .category-filter-bar { display: flex; gap: 6px; margin-bottom: 12px; }
+    .cat-filter-btn {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .cat-filter-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary-dark);
+    }
+
+    .table-box { background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); border: 1px solid var(--border); }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+    th { background: #f8fafc; padding: 12px 16px; font-weight: 600; color: var(--text-muted); border-bottom: 1px solid var(--border); }
+    td { padding: 14px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    tr:last-child td { border-bottom: none; }
+
+    .search-bar { margin-bottom: 12px; }
+    .stat-banner { background: #ebf3ff; color: var(--primary-dark); padding: 12px 16px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+
+    /* Part Card & Selection Styles */
+    .part-card {
+      transition: all 0.15s ease;
+      position: relative;
+    }
+    .part-card.selected {
+      border: 2px solid var(--primary) !important;
+      background: #f0f7ff !important;
+      box-shadow: 0 4px 14px rgba(27,54,93,0.15);
+    }
+    .part-card-cb {
+      width: 20px;
+      height: 20px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Modal Dialog */
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 1500; align-items: center; justify-content: center; padding: 16px; }
+    .modal-backdrop.active { display: flex; }
+    .modal-card { background: white; width: 100%; max-width: 480px; border-radius: 14px; padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.25); max-height: 90vh; overflow-y: auto; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+    .modal-title { font-size: 17px; font-weight: 700; }
+    .modal-preview-box { background: #f1f5f9; padding: 12px; border-radius: 8px; font-size: 13px; line-height: 1.6; margin-bottom: 14px; white-space: pre-line; border-left: 4px solid var(--primary); }
+
+    /* QR Part Card */
+    .qr-part-select-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      transition: background 0.15s;
+    }
+    .qr-part-select-card:hover { background: #f1f5f9; }
+
+    .spinner-overlay { display: none; position: fixed; inset: 0; background: rgba(255,255,255,0.65); z-index: 2000; align-items: center; justify-content: center; }
+    .spinner-overlay.active { display: flex; }
+    .spinner { width: 40px; height: 40px; border: 4px solid #cbd5e1; border-top-color: var(--primary); border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 12px 24px; border-radius: 25px; font-size: 14px; z-index: 2500; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+    .toast.show { opacity: 1; }
+
+    /* QR Real-time Camera Viewfinder */
+    .qr-viewfinder-container {
+      position: relative;
+      width: 100%;
+      height: 280px;
+      background: #000;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .qr-video-preview {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .qr-guide-box {
+      position: absolute;
+      width: 200px;
+      height: 200px;
+      border: 2px solid rgba(255, 255, 255, 0.7);
+      border-radius: 16px;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+    }
+    .qr-guide-corner {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border-color: #2ecc71;
+      border-style: solid;
+    }
+    .qr-guide-corner.top-left { top: -2px; left: -2px; border-width: 4px 0 0 4px; border-top-left-radius: 16px; }
+    .qr-guide-corner.top-right { top: -2px; right: -2px; border-width: 4px 4px 0 0; border-top-right-radius: 16px; }
+    .qr-guide-corner.bottom-left { bottom: -2px; left: -2px; border-width: 0 0 4px 4px; border-bottom-left-radius: 16px; }
+    .qr-guide-corner.bottom-right { bottom: -2px; right: -2px; border-width: 0 4px 4px 0; border-bottom-right-radius: 16px; }
+
+    .qr-scan-laser {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, #2ecc71, #2ecc71, transparent);
+      box-shadow: 0 0 8px #2ecc71;
+      display: none;
+      animation: laserScan 2s ease-in-out infinite alternate;
+    }
+    @keyframes laserScan {
+      0% { top: 10%; }
+      100% { top: 90%; }
+    }
+  </style>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#3b5998">
+</head>
+<body>
+
+  <div class="spinner-overlay" id="loadingSpinner"><div class="spinner"></div></div>
+  <div class="toast" id="toastMsg"></div>
+
+  <!-- Header -->
+  <header>
+    <div class="header-title">📦 부품 수불 관리</div>
+    <div class="header-controls">
+      <div class="header-manager-box">
+        <input type="text" id="headerManagerInput" class="manager-input" placeholder="담당자 검색..." autocomplete="off" oninput="onHeaderManagerInput(event)" onfocus="showHeaderManagerDropdown()" onclick="showHeaderManagerDropdown()">
+        <div id="headerManagerDropdown" class="manager-dropdown"></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="nav-tabs">
+    <button class="tab-btn active" onclick="switchTab('myParts')">📋 보유 부품 (<span id="myPartsCount">0</span>)</button>
+    <button class="tab-btn" onclick="switchTab('newShipment')">🚀 신규 출하 등록</button>
+    <button class="tab-btn" onclick="switchTab('inventory')">🏢 창고 재고</button>
+  </div>
+
+  <div class="container">
+    <!-- 1. 보유 부품 탭 -->
+    <section id="tab-myParts" class="view-section active">
+      <div class="stat-banner">
+        <span>🕒 최근 출하일 순 미사용/미반납 부품</span>
+        <button onclick="loadMyShipments()" style="background:none; border:none; color:var(--primary); font-weight:700; cursor:pointer;">🔄 새로고침</button>
+      </div>
+
+      <!-- [방법 B: AS 연동] AS 완료 알림 자동 사용 연동 버튼 -->
+      <button type="button" onclick="openAsIntegrationModal()" style="width:100%; margin-bottom:12px; padding:12px 14px; font-size:14px; font-weight:700; background:linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%); color:white; border:none; border-radius:10px; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 2px 6px rgba(79,70,229,0.25); cursor:pointer;">
+        ⚡ AS 알림으로 자동 사용 (Webhook / 붙여넣기)
+      </button>
+
+      <!-- 분류 필터 (전체 / 신품 / 중고) -->
+      <div class="category-filter-bar">
+        <button type="button" class="cat-filter-btn active" id="catFilter_all" onclick="setCategoryFilter('all')">전체</button>
+        <button type="button" class="cat-filter-btn" id="catFilter_normal" onclick="setCategoryFilter('신품')">신품</button>
+        <button type="button" class="cat-filter-btn" id="catFilter_used" onclick="setCategoryFilter('중고')">📦 중고</button>
+      </div>
+
+      <div class="search-bar">
+        <input type="text" id="partSearchInput" class="form-control" placeholder="품명, 부품코드, 프로젝트, 담당자 검색..." oninput="filterMyParts()" onkeyup="filterMyParts()">
+      </div>
+
+      <!-- [요구사항 2] 동일 사이트(내용) 일괄 선택 도구 바 -->
+      <div style="background:#f8fafc; padding:10px 12px; border-radius:10px; margin-bottom:12px; border:1px solid var(--border); display:flex; flex-direction:column; gap:8px;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:13px; font-weight:700; white-space:nowrap; color:#334155;">📍 사이트(내용):</span>
+          <select id="siteFilterSelect" class="form-control" style="font-size:13px; font-weight:600; padding:6px 10px; height:38px; flex:1;" onchange="onSiteFilterChange()">
+            <option value="">-- 전체 사이트(내용) 보기 --</option>
+          </select>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-secondary" onclick="toggleSelectAllVisible(true)" style="padding:6px 10px; font-size:12px; font-weight:700; background:white; border:1px solid #cbd5e1;">
+              ☑ 전체선택
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="toggleSelectAllVisible(false)" style="padding:6px 10px; font-size:12px; font-weight:600; background:white; border:1px solid #cbd5e1;">
+              ☐ 선택해제
+            </button>
+          </div>
+          <span id="selectedCountBadge" style="font-size:12px; font-weight:800; color:var(--primary);">선택: 0건 (총 0개)</span>
+        </div>
+      </div>
+
+      <div id="cardsContainer" class="card-list"></div>
+      <div id="noDataMsg" style="display:none; text-align:center; padding:50px 0; color:var(--text-muted);">
+        보유 중인 미사용 출하 부품이 없습니다. 🎉
+      </div>
+    </section>
+
+    <!-- 2. 신규 출하 탭 -->
+    <section id="tab-newShipment" class="view-section">
+      <div class="form-box">
+        <h3 style="margin-bottom:18px; font-size:18px;">🚀 신규 부품 출하 등록</h3>
+        <form id="newShipmentForm" onsubmit="submitBatchShipment(event)">
+          <div class="form-group">
+            <label>담당자 <span style="color:#e74c3c;">*</span></label>
+            <div style="position:relative;">
+              <input type="text" id="shipManagerInput" class="form-control" placeholder="담당자 이름..." autocomplete="off" oninput="onShipManagerInput(event)" onfocus="showShipManagerDropdown()" onclick="showShipManagerDropdown()" style="font-weight:600;" required>
+              <div id="shipManagerDropdown" class="manager-dropdown" style="width:100%; left:0; right:auto;"></div>
+            </div>
+            <small style="color:var(--text-muted); font-size:12px; margin-top:4px; display:block;">※ 상단 담당자 정보가 자동 반영되며, 필요한 경우 직접 수정 가능합니다.</small>
+          </div>
+
+          <div class="form-group">
+            <label>공통 프로젝트(도서관) / 모델명&설치위치 / 증상</label>
+            <input type="text" id="commonProjectInput" class="form-control" placeholder="예: 안산도서관 / 1500S 1층로비 좌 / 전원무" oninput="onCommonProjectChange()">
+            <small style="display:block; margin-top:4px; color:var(--text-muted);">※ 아래 추가되는 부품들에 자동 복사되며, 부품별로 개별 수정도 가능합니다.</small>
+          </div>
+
+          <!-- 공통 중고 일괄 선택 버튼 (중고 버튼만 단독 배치) -->
+          <div class="form-group" style="background:#f8fafc; padding:12px 14px; border-radius:10px; margin-bottom:14px; border:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div>
+              <div style="font-size:13px; font-weight:700; color:var(--text);">📦 중고 부품 일괄 선택</div>
+              <small style="font-size:11px; color:var(--text-muted);" id="batchTypeHint">미선택 시 기본 [신품]으로 분류 기록됩니다.</small>
+            </div>
+            <button type="button" class="btn-type-used" id="batchType_used" onclick="toggleBatchUsedType()">
+              📦 중고 선택
+            </button>
+          </div>
+
+          <!-- QR 스캔 버튼 및 직접 추가 버튼 -->
+          <div style="display:flex; gap:8px; margin-bottom:14px;">
+            <button type="button" class="btn" onclick="openQrScannerModal()" style="flex:1; background:#4f46e5; color:white; font-size:14px; font-weight:700;">
+              📷 QR 코드로 부품 스캔
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="addPartRow()" style="white-space:nowrap; font-size:13px; font-weight:600;">
+              ➕ 직접 추가
+            </button>
+          </div>
+
+          <div id="partItemsList"></div>
+
+          <!-- [요구사항 1] 워크 발송 버튼 위쪽 부품 직접추가 버튼 (모바일에서 즉시 추가 가능) -->
+          <div style="margin: 14px 0 16px 0;">
+            <button type="button" class="btn btn-secondary" onclick="addPartRow()" style="width:100%; padding:13px; font-size:15px; font-weight:700; background:#f8fafc; border:2px dashed #94a3b8; color:#1e293b; border-radius:10px; display:flex; align-items:center; justify-content:center; gap:8px;">
+              ➕ 부품 직접 추가
+            </button>
+          </div>
+
+          <!-- 출하 사진 첨부 -->
+          <div class="form-group" style="margin-top:10px;">
+            <label>📷 사진 첨부 (선택 - 카카오워크에 썸네일로 전송됩니다)</label>
+            <div class="photo-upload-box" onclick="document.getElementById('shipPhotoInput').click()">
+              <span id="shipPhotoLabel">클릭하여 사진 촬영 또는 이미지 선택</span>
+              <input type="file" id="shipPhotoInput" accept="image/*" style="display:none" onchange="handlePhotoPreview(this, 'shipPhotoPreview', 'shipPhotoLabel')">
+              <img id="shipPhotoPreview" class="photo-preview">
+            </div>
+          </div>
+
+          <button type="submit" id="submitBatchBtn" class="btn btn-primary" style="margin-top:16px;">🚀 출하 등록 및 카카오워크 발송</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 3. 창고 재고 탭 -->
+    <section id="tab-inventory" class="view-section">
+      <div class="search-bar">
+        <input type="text" id="invSearchInput" class="form-control" placeholder="품목코드 또는 부품명 검색..." oninput="filterInventory()" onkeyup="filterInventory()">
+      </div>
+      <div class="table-box">
+        <table>
+          <thead>
+            <tr>
+              <th>위치</th>
+              <th>품목코드</th>
+              <th>품명 및 규격</th>
+              <th style="text-align:right;">현재고</th>
+            </tr>
+          </thead>
+          <tbody id="inventoryTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- 사용 / 반납 처리 & 사진 업로드 모달 -->
+  <div class="modal-backdrop" id="actionModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title" id="actionModalTitle">부품 사용 처리</div>
+        <button onclick="closeActionModal()" style="background:none; border:none; font-size:20px; cursor:pointer;">✕</button>
+      </div>
+
+      <!-- 동일 날짜 동일 품목 일괄 수량 지정 영역 -->
+      <div class="form-group" id="actionQtyContainer" style="background:#f8fafc; padding:12px; border-radius:8px; border:1px solid var(--border);">
+        <label style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span style="font-weight:700;">처리 수량 <span style="color:#e74c3c;">*</span></span>
+          <span id="actionMaxQtyBadge" style="font-size:12px; font-weight:700; color:var(--primary); background:#eef2ff; padding:2px 8px; border-radius:12px;">보유 1개</span>
+        </label>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button type="button" class="btn btn-secondary" onclick="stepActionQty(-1)" style="width:42px; height:42px; font-size:20px; font-weight:700; padding:0; display:flex; align-items:center; justify-content:center;">-</button>
+          <input type="number" id="actionQtyInput" class="form-control" min="1" value="1" style="text-align:center; font-size:18px; font-weight:800; height:42px;" oninput="onActionQtyInputChange()">
+          <button type="button" class="btn btn-secondary" onclick="stepActionQty(1)" style="width:42px; height:42px; font-size:20px; font-weight:700; padding:0; display:flex; align-items:center; justify-content:center;">+</button>
+          <button type="button" class="btn btn-secondary" onclick="setActionQtyToMax()" style="font-size:13px; font-weight:700; white-space:nowrap; padding:0 12px; height:42px;">전체</button>
+        </div>
+        <small style="color:var(--text-muted); font-size:12px; margin-top:6px; display:block;">
+          ※ 동일 날짜·동일 품목에 대해 일괄 처리할 수량을 지정하세요.
+        </small>
+      </div>
+
+      <div class="form-group" style="margin-top:12px;">
+        <label>프로젝트(도서관) / 모델명&설치위치 / 증상</label>
+        <input type="text" id="actionProjectInput" class="form-control" oninput="updateActionPreview()">
+      </div>
+      <div class="form-group">
+        <label>📷 현장/부품 사진 첨부 (선택)</label>
+        <div class="photo-upload-box" onclick="document.getElementById('actionPhotoInput').click()">
+          <span id="actionPhotoLabel">클릭하여 사진 촬영 또는 갤러리 선택</span>
+          <input type="file" id="actionPhotoInput" accept="image/*" style="display:none" onchange="handlePhotoPreview(this, 'actionPhotoPreview', 'actionPhotoLabel')">
+          <img id="actionPhotoPreview" class="photo-preview">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>💬 카카오워크 발송 메시지 미리보기</label>
+        <div class="modal-preview-box" id="actionKakaoPreview"></div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-secondary" style="flex:1;" onclick="closeActionModal()">취소</button>
+        <button type="button" class="btn btn-primary" style="flex:2;" id="confirmActionBtn" onclick="confirmActionSubmit()">확인 및 전송</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- [요구사항 2] 하단 고정 일괄 처리 바 (체크박스 선택 시 자동 노출) -->
+  <div id="batchActionBar" style="display:none; position:fixed; bottom:0; left:0; right:0; background:white; padding:12px 18px; box-shadow:0 -4px 20px rgba(0,0,0,0.18); z-index:1100; border-top:2px solid var(--primary); align-items:center; justify-content:space-between; gap:10px;">
+    <div style="font-size:14px; font-weight:800; color:#1e293b; display:flex; align-items:center; gap:6px;">
+      <span>📦</span>
+      <span id="batchBarCountText">0개 품목 선택됨</span>
+    </div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn btn-use" onclick="openBatchActionModal('use')" style="padding:10px 16px; font-size:14px; font-weight:700; white-space:nowrap;">
+        ✅ 일괄 사용
+      </button>
+      <button type="button" class="btn btn-return" onclick="openBatchActionModal('return')" style="padding:10px 16px; font-size:14px; font-weight:700; white-space:nowrap;">
+        🔄 일괄 반납
+      </button>
+    </div>
+  </div>
+
+  <!-- [요구사항 2] 동일 사이트 다중 부품 일괄 사용/반납 처리 모달 -->
+  <div class="modal-backdrop" id="batchActionModal">
+    <div class="modal-card" style="max-width:500px;">
+      <div class="modal-header">
+        <div class="modal-title" id="batchModalTitle">부품 일괄 처리</div>
+        <button onclick="closeBatchActionModal()" style="background:none; border:none; font-size:20px; cursor:pointer;">✕</button>
+      </div>
+
+      <!-- 선택된 부품 목록 요약 -->
+      <div class="form-group">
+        <label style="font-weight:700; display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <span>📦 선택된 부품 목록 (<span id="batchSelectedListCount">0</span>종)</span>
+          <span style="font-size:12px; color:var(--primary); font-weight:700;">총 <span id="batchSelectedTotalQty">0</span>개</span>
+        </label>
+        <div id="batchSelectedItemsBox" style="max-height:160px; overflow-y:auto; background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:10px; display:flex; flex-direction:column; gap:6px;"></div>
+      </div>
+
+      <div class="form-group">
+        <label>사이트(도서관) / 모델명&설치위치 / 증상 <span style="color:#e74c3c;">*</span></label>
+        <input type="text" id="batchActionProjectInput" class="form-control" placeholder="예: 안산도서관 / 1500S 1층로비 좌 / 전원무" oninput="updateBatchActionPreview()">
+      </div>
+
+      <div class="form-group">
+        <label>📷 현장/부품 사진 첨부 (선택 - 개별 발송)</label>
+        <div class="photo-upload-box" onclick="document.getElementById('batchActionPhotoInput').click()">
+          <span id="batchActionPhotoLabel">클릭하여 사진 촬영 또는 갤러리 선택</span>
+          <input type="file" id="batchActionPhotoInput" accept="image/*" style="display:none" onchange="handlePhotoPreview(this, 'batchActionPhotoPreview', 'batchActionPhotoLabel')">
+          <img id="batchActionPhotoPreview" class="photo-preview">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>💬 카카오워크 발송 메시지 미리보기</label>
+        <div class="modal-preview-box" id="batchActionKakaoPreview"></div>
+      </div>
+
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn-secondary" style="flex:1;" onclick="closeBatchActionModal()">취소</button>
+        <button type="button" class="btn btn-primary" style="flex:2;" id="confirmBatchActionBtn" onclick="confirmBatchActionSubmit()">일괄 확인 및 전송</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- [방법 B: AS 연동] AS 완료 알림 자동 사용 연동 모달 -->
+  <div class="modal-backdrop" id="asIntegrationModal">
+    <div class="modal-card" style="max-width:540px;">
+      <div class="modal-header">
+        <div class="modal-title">⚡ AS 알림 자동 사용 연동 (방법 B)</div>
+        <button onclick="closeAsIntegrationModal()" style="background:none; border:none; font-size:20px; cursor:pointer;">✕</button>
+      </div>
+
+      <div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:12px; line-height:1.5; color:#1e40af;">
+        <b>💡 AS 처리내역 자동 사용 연동 안내:</b><br>
+        • <b>완전 무인 연동(Webhook)</b>: AS 포털이나 봇에서 Webhook URL로 POST 발송 시 전자동 사용 처리됩니다.<br>
+        • <b>간편 붙여넣기 연동</b>: 카카오워크 알림 메시지 원문을 아래에 붙여넣으면 즉시 분석하여 1클릭 처리됩니다.
+      </div>
+
+      <!-- Webhook 연동 정보 접기/펼치기 -->
+      <details style="background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:8px 12px; margin-bottom:12px; font-size:12px;">
+        <summary style="font-weight:700; color:#334155; cursor:pointer;">🔗 Webhook API URL (포털/봇 개발자 전달용)</summary>
+        <div style="margin-top:8px; display:flex; flex-direction:column; gap:6px;">
+          <div style="display:flex; gap:6px;">
+            <input type="text" id="asWebhookUrlInput" class="form-control" readonly style="font-size:11px; font-family:monospace; background:white; padding:6px 8px; height:34px;" value="">
+            <button type="button" class="btn btn-secondary" onclick="copyWebhookUrl()" style="white-space:nowrap; padding:4px 10px; font-size:11px;">복사</button>
+          </div>
+          <div style="color:#64748b; font-size:11px; line-height:1.4;">
+            ※ HTTP POST 메서드로 알림 메시지 원문(text) 또는 JSON 데이터를 전송하면 부품이 자동으로 출하 차감 및 사용 처리됩니다.
+          </div>
+        </div>
+      </details>
+
+      <!-- 붙여넣기 영역 -->
+      <div class="form-group" style="margin-bottom:12px;">
+        <label style="font-weight:700; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
+          <span>📋 알림 메시지 또는 AS 내용 붙여넣기</span>
+          <button type="button" onclick="pasteSampleAsText()" style="background:none; border:none; color:var(--primary); font-size:12px; font-weight:700; cursor:pointer;">예시 채우기</button>
+        </label>
+        <textarea id="asNotificationTextInput" class="form-control" rows="6" placeholder="[AS처리완료]&#10;▶ 도서관명 : 양평군스마트도서관(양평중앙)&#10;▶ 모델명 : EZ-990SL / 양평역(역사2층)&#10;▶ 처리자 : 이준혁&#10;...&#10;🛠️ 사용한 부품:&#10;• CPU... (CP0040002) - 1개" style="font-size:12px; line-height:1.4; resize:vertical;" oninput="onAsTextInputChange()"></textarea>
+      </div>
+
+      <!-- 파싱 미리보기 카드 -->
+      <div id="asParsedPreviewBox" style="display:none; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; padding:10px 12px; margin-bottom:14px;">
+        <div style="font-weight:700; color:#166534; font-size:12px; margin-bottom:6px;">
+          🔍 분석된 처리 내역
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:4px; font-size:12px; color:#1e293b; margin-bottom:8px;">
+          <div>🏛️ <b>도서관:</b> <span id="asPreviewLibrary" style="font-weight:600;">-</span></div>
+          <div>👤 <b>처리자:</b> <span id="asPreviewManager" style="font-weight:600;">-</span></div>
+          <div style="grid-column:1 / -1;">📌 <b>위치/증상:</b> <span id="asPreviewModel" style="color:#64748b;">-</span></div>
+        </div>
+        <div style="font-weight:700; font-size:12px; color:#374151; margin-bottom:4px;">📦 사용 처리 대상 부품:</div>
+        <div id="asPreviewPartsList" style="display:flex; flex-direction:column; gap:4px; max-height:110px; overflow-y:auto;"></div>
+      </div>
+
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-secondary" style="flex:1;" onclick="closeAsIntegrationModal()">닫기</button>
+        <button type="button" class="btn btn-primary" style="flex:2;" id="submitAsWebhookBtn" onclick="submitAsNotification()" disabled>
+          🚀 사용 처리 실행 및 알림 발송
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR 코드 실시간 카메라 스캐너 모달 -->
+  <div class="modal-backdrop" id="qrScanModal">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header">
+        <div class="modal-title">📷 QR 코드 실시간 카메라 스캔</div>
+        <button type="button" onclick="closeQrScannerModal()" style="background:none; border:none; font-size:22px; cursor:pointer;">✕</button>
+      </div>
+
+      <div class="qr-viewfinder-container">
+        <video id="qrVideo" class="qr-video-preview" playsinline autoplay muted></video>
+        <div class="qr-guide-box">
+          <div class="qr-guide-corner top-left"></div>
+          <div class="qr-guide-corner top-right"></div>
+          <div class="qr-guide-corner bottom-left"></div>
+          <div class="qr-guide-corner bottom-right"></div>
+          <div class="qr-scan-laser" id="qrScanLaser"></div>
+        </div>
+      </div>
+
+      <div id="qrCameraNotice" style="font-size:13px; color:var(--text); text-align:center; margin-top:10px; font-weight:600;">
+        카메라를 QR 코드에 비추면 바로 자동 인식됩니다.
+      </div>
+
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button type="button" class="btn btn-secondary" style="flex:1; font-size:13px;" onclick="switchCamera()">
+          🔄 카메라 전환
+        </button>
+        <button type="button" class="btn btn-secondary" id="btnToggleTorch" style="flex:1; font-size:13px;" onclick="toggleTorch()">
+          🔦 플래시
+        </button>
+      </div>
+
+      <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border); display:flex; flex-direction:column; gap:8px;">
+        <!-- [카메라 권한/iframe 차단 완벽 우회] 모바일 기본 카메라 앱 직접 촬영하여 QR 즉시 인식 -->
+        <label id="btnQrNativeCamera" class="btn btn-primary" style="width:100%; text-align:center; cursor:pointer; font-size:14px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:6px;">
+          📸 카메라로 바로 찍어 QR 인식 (권장)
+          <input type="file" id="qrCameraCaptureInput" accept="image/*" capture="environment" style="display:none;" onchange="onQrFileSelected(this)">
+        </label>
+        <label class="btn btn-secondary" style="width:100%; text-align:center; cursor:pointer; font-size:13px;">
+          📁 앨범에서 QR 사진 선택
+          <input type="file" id="qrFileInput" accept="image/*" style="display:none;" onchange="onQrFileSelected(this)">
+        </label>
+        <div id="qrFileDecoderTmp" style="display:none;"></div>
+        <button type="button" class="btn btn-secondary" onclick="closeQrScannerModal()">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR 스캔 결과 개별 선택 모달 -->
+  <div class="modal-backdrop" id="qrResultModal">
+    <div class="modal-card" style="max-width:480px;">
+      <div class="modal-header">
+        <div class="modal-title" id="qrResultModalTitle">📦 QR 스캔 부품 선택</div>
+        <button type="button" onclick="closeQrResultModal()" style="background:none; border:none; font-size:22px; cursor:pointer;">✕</button>
+      </div>
+
+      <div style="font-size:13px; color:var(--text-muted); margin-bottom:12px; display:flex; justify-content:space-between; align-items:center;">
+        <span>출하 등록할 부품을 개별 선택해 주세요.</span>
+        <div style="display:flex; gap:6px;">
+          <button type="button" onclick="toggleAllQrCheck(true)" style="background:#f1f5f9; border:none; padding:4px 8px; border-radius:4px; font-size:12px; cursor:pointer; font-weight:600;">전체선택</button>
+          <button type="button" onclick="toggleAllQrCheck(false)" style="background:#f1f5f9; border:none; padding:4px 8px; border-radius:4px; font-size:12px; cursor:pointer; font-weight:600;">전체해제</button>
+        </div>
+      </div>
+
+      <div id="qrPartsSelectionList" style="max-height:300px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; margin-bottom:16px;"></div>
+
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-secondary" style="flex:1;" onclick="closeQrResultModal()">취소</button>
+        <button type="button" class="btn btn-primary" id="btnConfirmQrParts" style="flex:2;" onclick="confirmQrPartsSelection()">선택 부품 추가</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // [독립 웹앱] HTTP API 브릿지 (google.script.run 대체)
+    // ==========================================
+    (function() {
+      const API_ROUTES = {
+        apiGetInitialData: (mgr) => ({
+          url: '/api/initial?manager=' + encodeURIComponent(mgr || '전체'),
+          method: 'GET'
+        }),
+        apiGetManagerShipments: (mgr) => ({
+          url: '/api/shipments?manager=' + encodeURIComponent(mgr || '전체') + '&force=1',
+          method: 'GET'
+        }),
+        apiProcessUse: (payload) => ({ url: '/api/use', method: 'POST', body: payload }),
+        apiProcessReturn: (payload) => ({ url: '/api/return', method: 'POST', body: payload }),
+        apiProcessBatchAction: (payload) => ({ url: '/api/batch-action', method: 'POST', body: payload }),
+        apiProcessNewShipmentBatch: (payload) => ({ url: '/api/shipment-batch', method: 'POST', body: payload }),
+        apiProcessAsWebhook: (textOrObj) => ({
+          url: '/api/webhook/as',
+          method: 'POST',
+          body: typeof textOrObj === 'string' ? { text: textOrObj } : textOrObj
+        })
+      };
+
+      function createRunner(onSuccess, onFailure) {
+        const runner = {
+          withSuccessHandler(fn) { return createRunner(fn, onFailure); },
+          withFailureHandler(fn) { return createRunner(onSuccess, fn); }
+        };
+        Object.keys(API_ROUTES).forEach((fnName) => {
+          runner[fnName] = function(arg) {
+            const spec = API_ROUTES[fnName](arg);
+            const opts = { method: spec.method, headers: {} };
+            if (spec.method === 'POST') {
+              opts.headers['Content-Type'] = 'application/json';
+              opts.body = JSON.stringify(spec.body || {});
+            }
+            fetch(spec.url, opts)
+              .then(async (res) => {
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  throw new Error(data.message || ('HTTP ' + res.status));
+                }
+                if (typeof onSuccess === 'function') onSuccess(data);
+              })
+              .catch((err) => {
+                if (typeof onFailure === 'function') onFailure(err);
+                else console.error(err);
+              });
+          };
+        });
+        return runner;
+      }
+
+      if (typeof window.google === 'undefined' || !window.google.script || !window.google.script.run) {
+        window.google = {
+          script: {
+            get run() { return createRunner(null, null); }
+          }
+        };
+      }
+    })();
+  </script>
+
+  <script>
+    let appData = {
+      managers: [],
+      parts: [],
+      currentShipments: [],
+      kakaoConfig: { appKey: '', convId: '' }
+    };
+
+    let partRowCounter = 0;
+    let pendingAction = { type: '', group: null, photoBase64: '' };
+    let pendingBatchAction = { type: '', photoBase64: '' };
+    let shipPhotoBase64 = '';
+    let currentScannedParts = [];
+    let currentCategoryFilter = 'all'; // 'all' | '신품' | '중고'
+    let currentSiteFilter = '';        // 사이트(내용) 필터
+    let currentBatchType = 'normal';   // 'normal' | 'used'
+    let selectedGroupKeys = new Set(); // 일괄 처리용 선택된 그룹 키 세트
+
+    window.onload = function() {
+      const savedMgr = localStorage.getItem('selectedManager') || '전체';
+      const headerInput = document.getElementById('headerManagerInput');
+      const shipInput = document.getElementById('shipManagerInput');
+      headerInput.value = savedMgr;
+      if (savedMgr !== '전체') {
+        shipInput.value = savedMgr;
+      }
+
+      // 첫 번째 출하 입력 행 즉시 렌더링 (체감 로딩 지연 제거)
+      document.getElementById('partItemsList').innerHTML = '';
+      partRowCounter = 0;
+      addPartRow();
+
+      // 로컬 캐시가 있으면 즉시 화면에 먼저 표시하고 백그라운드에서 최신 데이터 갱신
+      let hasLocalCache = false;
+      try {
+        const cachedStr = localStorage.getItem('ANR_CLIENT_CACHE_V3');
+        if (cachedStr) {
+          const cached = JSON.parse(cachedStr);
+          if (cached && cached.managers && cached.parts) {
+            appData.managers = cached.managers;
+            appData.parts = cached.parts;
+            renderInventoryTable(appData.parts);
+            if (Array.isArray(cached.shipments)) {
+              renderShipments(cached.shipments);
+              hasLocalCache = true;
+            }
+          }
+        }
+      } catch (e) {}
+
+      if (!hasLocalCache) {
+        showLoading(true);
+      }
+
+      // 단일 서버 호출로 담당자 + 창고부품 + 보유부품을 한 번에 수신
+      google.script.run
+        .withSuccessHandler(onInitialDataLoaded)
+        .withFailureHandler(onApiError)
+        .apiGetInitialData(savedMgr);
+
+      // 바깥 클릭 시 모든 자동완성 드롭다운 닫기
+      document.addEventListener('click', function(e) {
+        if (!e.target.closest('.header-manager-box')) {
+          hideHeaderManagerDropdown();
+        }
+        if (!e.target.closest('#newShipmentForm')) {
+          hideShipManagerDropdown();
+        }
+        if (!e.target.closest('.item-row')) {
+          document.querySelectorAll('.part-search-dropdown').forEach(d => d.style.display = 'none');
+        }
+      });
+    };
+
+    function saveClientCache() {
+      try {
+        localStorage.setItem('ANR_CLIENT_CACHE_V3', JSON.stringify({
+          managers: appData.managers,
+          parts: appData.parts,
+          shipments: appData.currentShipments
+        }));
+      } catch (e) {}
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function onInitialDataLoaded(data) {
+      showLoading(false);
+      if (!data) return;
+      appData.managers = data.managers || [];
+      appData.parts = data.parts || [];
+      if (data.kakaoConfig) appData.kakaoConfig = data.kakaoConfig;
+
+      const savedMgr = localStorage.getItem('selectedManager');
+      const headerInput = document.getElementById('headerManagerInput');
+      const shipInput = document.getElementById('shipManagerInput');
+
+      if (savedMgr && (savedMgr === '전체' || appData.managers.includes(savedMgr))) {
+        headerInput.value = savedMgr;
+        if (savedMgr !== '전체' && !shipInput.value) {
+          shipInput.value = savedMgr;
+        }
+      } else {
+        headerInput.value = '전체';
+      }
+
+      renderInventoryTable(appData.parts);
+
+      if (Array.isArray(data.shipments)) {
+        renderShipments(data.shipments);
+      } else {
+        loadMyShipments();
+      }
+      saveClientCache();
+    }
+
+    // ==========================================
+    // 담당자 자동완성 & 동기화 제어
+    // ==========================================
+    function showHeaderManagerDropdown(filterText) {
+      const dropdown = document.getElementById('headerManagerDropdown');
+      const q = (filterText !== undefined ? filterText : document.getElementById('headerManagerInput').value).toLowerCase().trim();
+
+      let list = ['전체'].concat(appData.managers.filter(m => m !== '전체'));
+      if (q && q !== '전체') {
+        list = list.filter(m => m.toLowerCase().includes(q));
+      }
+
+      dropdown.innerHTML = '';
+      list.forEach(m => {
+        const item = document.createElement('div');
+        item.className = 'manager-dropdown-item';
+        item.textContent = m;
+        item.onmousedown = function(e) {
+          e.preventDefault();
+          selectHeaderManager(m);
+        };
+        dropdown.appendChild(item);
+      });
+      dropdown.style.display = 'block';
+    }
+
+    function hideHeaderManagerDropdown() {
+      document.getElementById('headerManagerDropdown').style.display = 'none';
+    }
+
+    function onHeaderManagerInput(e) {
+      showHeaderManagerDropdown(e.target.value);
+    }
+
+    function selectHeaderManager(mgr) {
+      document.getElementById('headerManagerInput').value = mgr;
+      localStorage.setItem('selectedManager', mgr);
+      hideHeaderManagerDropdown();
+
+      const shipInput = document.getElementById('shipManagerInput');
+      if (mgr !== '전체') {
+        shipInput.value = mgr;
+      } else {
+        shipInput.value = '';
+      }
+
+      // ★ [속도 최적화] 이미 받아둔 전체 보유 부품에서 서버 호출 없이 즉시(0ms) 필터링
+      if (Array.isArray(appData.currentShipments) && appData.currentShipments.length > 0) {
+        renderShipments(appData.currentShipments);
+      } else {
+        loadMyShipments();
+      }
+    }
+
+    function showShipManagerDropdown(filterText) {
+      const dropdown = document.getElementById('shipManagerDropdown');
+      const q = (filterText !== undefined ? filterText : document.getElementById('shipManagerInput').value).toLowerCase().trim();
+
+      let list = appData.managers.filter(m => m !== '전체');
+      if (q) {
+        list = list.filter(m => m.toLowerCase().includes(q));
+      }
+
+      dropdown.innerHTML = '';
+      list.forEach(m => {
+        const item = document.createElement('div');
+        item.className = 'manager-dropdown-item';
+        item.textContent = m;
+        item.onmousedown = function(e) {
+          e.preventDefault();
+          document.getElementById('shipManagerInput').value = m;
+          hideShipManagerDropdown();
+        };
+        dropdown.appendChild(item);
+      });
+      dropdown.style.display = 'block';
+    }
+
+    function hideShipManagerDropdown() {
+      document.getElementById('shipManagerDropdown').style.display = 'none';
+    }
+
+    function onShipManagerInput(e) {
+      showShipManagerDropdown(e.target.value);
+    }
+
+    // ==========================================
+    // 보유 부품 로드, 동일 날짜·동일 품목·동일 분류 그룹화 및 필터링
+    // ==========================================
+    function loadMyShipments() {
+      showLoading(true);
+      google.script.run
+        .withSuccessHandler(function(list) {
+          renderShipments(list);
+          saveClientCache();
+        })
+        .withFailureHandler(onApiError)
+        .apiGetManagerShipments('전체', null, true);
+    }
+
+    function setCategoryFilter(cat) {
+      currentCategoryFilter = cat;
+      document.getElementById('catFilter_all').classList.toggle('active', cat === 'all');
+      document.getElementById('catFilter_normal').classList.toggle('active', cat === '신품');
+      document.getElementById('catFilter_used').classList.toggle('active', cat === '중고');
+      filterMyParts();
+    }
+
+    // 동일 날짜 + 동일 담당자 + 동일 품목 + 동일 분류(신품/중고) + 동일 사이트를 하나로 묶고 수량 합산
+    function groupShipments(list) {
+      const groups = [];
+      const map = {};
+
+      (list || []).forEach(item => {
+        const dateKey = String(item.date || '').trim();
+        const mgrKey = String(item.manager || '').trim();
+        const noKey = String(item.partNo || '').trim();
+        const nameKey = String(item.partName || '').trim();
+        const catKey = (item.category === '중고' || item.partType === 'used') ? '중고' : '신품';
+        const projKey = String(item.project || '').trim();
+        const key = `${dateKey}__${mgrKey}__${noKey}__${nameKey}__${catKey}__${projKey}`;
+
+        const qty = parseInt(item.qty, 10) || 1;
+
+        if (!map[key]) {
+          map[key] = {
+            groupKey: key,
+            date: dateKey,
+            manager: mgrKey,
+            partNo: noKey,
+            partName: nameKey,
+            category: catKey,
+            partType: catKey === '중고' ? 'used' : 'normal',
+            totalQty: 0,
+            whQty: item.whQty,
+            project: projKey,
+            items: []
+          };
+          groups.push(map[key]);
+        }
+
+        map[key].totalQty += qty;
+        map[key].items.push(item);
+
+        if (!map[key].project && item.project) {
+          map[key].project = item.project;
+        }
+      });
+
+      return groups;
+    }
+
+    // [요구사항 2] 보유 부품들로부터 고유한 사이트(프로젝트/내용) 목록 추출하여 드롭다운 구성
+    function populateSiteFilterOptions() {
+      const select = document.getElementById('siteFilterSelect');
+      if (!select) return;
+      const curVal = currentSiteFilter;
+      const sites = [];
+      const siteMap = {};
+
+      (appData.groupedShipments || []).forEach(g => {
+        const p = String(g.project || '').trim();
+        if (p && !siteMap[p]) {
+          siteMap[p] = true;
+          sites.push(p);
+        }
+      });
+
+      sites.sort();
+
+      select.innerHTML = '<option value="">-- 전체 사이트(내용) 보기 --</option>';
+      sites.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s;
+        opt.textContent = s;
+        if (s === curVal) opt.selected = true;
+        select.appendChild(opt);
+      });
+
+      if (curVal && !siteMap[curVal]) {
+        currentSiteFilter = '';
+      }
+    }
+
+    function onSiteFilterChange() {
+      const select = document.getElementById('siteFilterSelect');
+      currentSiteFilter = select ? select.value.trim() : '';
+      filterMyParts();
+    }
+
+    function renderShipments(list) {
+      showLoading(false);
+      appData.currentShipments = list || [];
+      const activeMgr = (document.getElementById('headerManagerInput').value || '전체').trim();
+      const mgrScoped = (!activeMgr || activeMgr === '전체')
+        ? appData.currentShipments
+        : appData.currentShipments.filter(item => String(item.manager || '').trim() === activeMgr);
+
+      appData.groupedShipments = groupShipments(mgrScoped);
+
+      const totalCount = appData.groupedShipments.reduce((sum, g) => sum + g.totalQty, 0);
+      document.getElementById('myPartsCount').textContent = totalCount;
+
+      populateSiteFilterOptions();
+      filterMyParts();
+    }
+
+    function filterMyParts() {
+      const q = (document.getElementById('partSearchInput').value || '').toLowerCase().trim();
+      const container = document.getElementById('cardsContainer');
+      const noData = document.getElementById('noDataMsg');
+      container.innerHTML = '';
+
+      const filtered = (appData.groupedShipments || []).filter(group => {
+        if (currentCategoryFilter !== 'all' && group.category !== currentCategoryFilter) {
+          return false;
+        }
+        if (currentSiteFilter && group.project !== currentSiteFilter) {
+          return false;
+        }
+        const name = (group.partName || '').toLowerCase();
+        const code = (group.partNo || '').toLowerCase();
+        const proj = (group.project || '').toLowerCase();
+        const mgr = (group.manager || '').toLowerCase();
+        const date = (group.date || '').toLowerCase();
+        const cat = (group.category || '').toLowerCase();
+        return !q || name.includes(q) || code.includes(q) || proj.includes(q) || mgr.includes(q) || date.includes(q) || cat.includes(q);
+      });
+
+      appData.filteredGroups = filtered;
+
+      if (filtered.length === 0) {
+        noData.style.display = 'block';
+        updateBatchActionBar();
+        return;
+      }
+      noData.style.display = 'none';
+
+      const fragment = document.createDocumentFragment();
+      filtered.forEach((group, idx) => {
+        const isSelected = selectedGroupKeys.has(group.groupKey);
+        const card = document.createElement('div');
+        card.className = 'part-card' + (isSelected ? ' selected' : '');
+
+        const badgeStyle = group.totalQty > 1 ? 'background:#e0e7ff; color:#3730a3; font-weight:700;' : '';
+        const qtyLabel = group.totalQty > 1 ? `총 ${group.totalQty}개` : `${group.totalQty}개`;
+
+        const typeBadge = group.category === '중고'
+          ? '<span class="tag-used">📦 중고</span>'
+          : '<span class="tag-normal">신품</span>';
+
+        card.innerHTML = `
+          <div class="card-header" style="cursor:pointer;" onclick="toggleCardSelection(${idx}, event)">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <input type="checkbox" class="part-card-cb" ${isSelected ? 'checked' : ''} onclick="event.stopPropagation(); onCardCheckboxChange(${idx}, this.checked)">
+              <div class="card-title">${escapeHtml(group.partName)} ${typeBadge}</div>
+            </div>
+            <span class="card-badge" style="${badgeStyle}">${escapeHtml(group.manager)} | ${qtyLabel}</span>
+          </div>
+          <div class="card-info" style="cursor:pointer;" onclick="toggleCardSelection(${idx}, event)">
+            <div>코드: <b>${escapeHtml(group.partNo || '-')}</b> | 분류: <b>${escapeHtml(group.category)}</b> | 출하일: ${escapeHtml(group.date)}</div>
+            <div>내용: <b>${escapeHtml(group.project || '-')}</b></div>
+          </div>
+          <div class="card-actions">
+            <button class="btn btn-use" onclick='onCardActionClick("use", ${idx})'>✅ 사용 처리</button>
+            <button class="btn btn-return" onclick='onCardActionClick("return", ${idx})'>🔄 반납 처리</button>
+          </div>
+        `;
+        fragment.appendChild(card);
+      });
+      container.appendChild(fragment);
+
+      updateBatchActionBar();
+    }
+
+    // [요구사항 2] 카드 선택 관리 함수들
+    function toggleCardSelection(filteredIdx, e) {
+      if (e && (e.target.tagName === 'BUTTON' || e.target.closest('button'))) return;
+      const group = (appData.filteredGroups || [])[filteredIdx];
+      if (!group) return;
+
+      if (selectedGroupKeys.has(group.groupKey)) {
+        selectedGroupKeys.delete(group.groupKey);
+      } else {
+        selectedGroupKeys.add(group.groupKey);
+      }
+      filterMyParts();
+    }
+
+    function onCardCheckboxChange(filteredIdx, isChecked) {
+      const group = (appData.filteredGroups || [])[filteredIdx];
+      if (!group) return;
+
+      if (isChecked) {
+        selectedGroupKeys.add(group.groupKey);
+      } else {
+        selectedGroupKeys.delete(group.groupKey);
+      }
+      filterMyParts();
+    }
+
+    function toggleSelectAllVisible(select) {
+      const visible = appData.filteredGroups || [];
+      visible.forEach(g => {
+        if (select) {
+          selectedGroupKeys.add(g.groupKey);
+        } else {
+          selectedGroupKeys.delete(g.groupKey);
+        }
+      });
+      filterMyParts();
+    }
+
+    function updateBatchActionBar() {
+      const bar = document.getElementById('batchActionBar');
+      const countText = document.getElementById('batchBarCountText');
+      const badge = document.getElementById('selectedCountBadge');
+      if (!bar) return;
+
+      const allGroups = appData.groupedShipments || [];
+      const selectedGroups = allGroups.filter(g => selectedGroupKeys.has(g.groupKey));
+      const selCount = selectedGroups.length;
+      const totalSelQty = selectedGroups.reduce((sum, g) => sum + g.totalQty, 0);
+
+      if (badge) {
+        badge.textContent = `선택: ${selCount}건 (총 ${totalSelQty}개)`;
+      }
+
+      if (selCount > 0) {
+        bar.style.display = 'flex';
+        if (countText) {
+          countText.textContent = `${selCount}개 품목 선택됨 (총 ${totalSelQty}개)`;
+        }
+      } else {
+        bar.style.display = 'none';
+      }
+    }
+
+    function onCardActionClick(type, filteredIdx) {
+      const group = (appData.filteredGroups || [])[filteredIdx];
+      if (!group) return;
+      openActionModal(type, group);
+    }
+
+    // [요구사항 2] 동일 사이트 일괄 사용/반납 모달 제어
+    function openBatchActionModal(type) {
+      const allGroups = appData.groupedShipments || [];
+      const selectedGroups = allGroups.filter(g => selectedGroupKeys.has(g.groupKey));
+      if (selectedGroups.length === 0) {
+        alert('일괄 처리할 부품을 먼저 선택해 주세요.');
+        return;
+      }
+
+      pendingBatchAction.type = type;
+      pendingBatchAction.photoBase64 = '';
+      // ★ [요구사항 1] 일괄 처리 시 품목별 처리 수량(selectedQty) 개별 조정 지원
+      pendingBatchAction.items = selectedGroups.map(g => ({
+        group: g,
+        maxQty: g.totalQty || 1,
+        selectedQty: g.totalQty || 1
+      }));
+
+      const isUse = (type === 'use');
+      document.getElementById('batchModalTitle').textContent = isUse
+        ? `✅ 부품 일괄 사용 완료 처리 (${selectedGroups.length}개 품목)`
+        : `🔄 부품 일괄 반납 처리 (${selectedGroups.length}개 품목)`;
+
+      const confirmBtn = document.getElementById('confirmBatchActionBtn');
+      if (confirmBtn) {
+        confirmBtn.style.background = isUse ? '#059669' : '#dc2626';
+        confirmBtn.textContent = isUse ? '일괄 사용 확인 및 전송' : '일괄 반납 확인 및 전송';
+      }
+
+      document.getElementById('batchSelectedListCount').textContent = selectedGroups.length;
+      renderBatchSelectedItemsBox();
+
+      // 공통 사이트(프로젝트) 내용 채우기
+      const commonProj = currentSiteFilter || selectedGroups[0].project || '';
+      document.getElementById('batchActionProjectInput').value = commonProj;
+
+      document.getElementById('batchActionPhotoInput').value = '';
+      document.getElementById('batchActionPhotoPreview').style.display = 'none';
+      document.getElementById('batchActionPhotoLabel').textContent = '클릭하여 사진 촬영 또는 갤러리 선택';
+
+      updateBatchActionPreview();
+      document.getElementById('batchActionModal').classList.add('active');
+    }
+
+    function renderBatchSelectedItemsBox() {
+      const itemsBox = document.getElementById('batchSelectedItemsBox');
+      itemsBox.innerHTML = '';
+      const batchItems = pendingBatchAction.items || [];
+
+      batchItems.forEach((entry, idx) => {
+        const g = entry.group;
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:13px; border-bottom:1px dashed #e2e8f0; padding:6px 0;';
+        const catBadge = g.category === '중고' ? '<span class="tag-used">중고</span>' : '<span class="tag-normal">신품</span>';
+
+        if (entry.maxQty > 1) {
+          row.innerHTML = `
+            <div style="flex:1; min-width:0; word-break:break-word;">
+              <b>${escapeHtml(g.partName)}</b> ${catBadge}
+              <div style="font-size:11px; color:#64748b;">보유 ${entry.maxQty}개</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+              <button type="button" onclick="adjustBatchItemQty(${idx}, -1)" style="width:28px; height:28px; border:1px solid #cbd5e1; background:#fff; border-radius:6px; font-weight:800; cursor:pointer;">-</button>
+              <input type="number" id="batchQtyInput_${idx}" min="1" max="${entry.maxQty}" value="${entry.selectedQty}"
+                oninput="onBatchItemQtyInput(${idx}, this.value)"
+                style="width:48px; height:28px; text-align:center; border:1px solid var(--primary); border-radius:6px; font-weight:700; font-size:13px; color:var(--primary);">
+              <button type="button" onclick="adjustBatchItemQty(${idx}, 1)" style="width:28px; height:28px; border:1px solid #cbd5e1; background:#fff; border-radius:6px; font-weight:800; cursor:pointer;">+</button>
+            </div>
+          `;
+        } else {
+          row.innerHTML = `
+            <div style="flex:1; min-width:0; word-break:break-word;"><b>${escapeHtml(g.partName)}</b> ${catBadge}</div>
+            <div style="font-weight:700; color:var(--primary); flex-shrink:0;">1개</div>
+          `;
+        }
+        itemsBox.appendChild(row);
+      });
+
+      updateBatchTotalQtyDisplay();
+    }
+
+    function adjustBatchItemQty(idx, delta) {
+      const entry = (pendingBatchAction.items || [])[idx];
+      if (!entry) return;
+      let next = (parseInt(entry.selectedQty, 10) || 1) + delta;
+      if (next < 1) next = 1;
+      if (next > entry.maxQty) next = entry.maxQty;
+      entry.selectedQty = next;
+      const inp = document.getElementById('batchQtyInput_' + idx);
+      if (inp) inp.value = next;
+      updateBatchTotalQtyDisplay();
+      updateBatchActionPreview();
+    }
+
+    function onBatchItemQtyInput(idx, rawVal) {
+      const entry = (pendingBatchAction.items || [])[idx];
+      if (!entry) return;
+      let val = parseInt(rawVal, 10);
+      if (isNaN(val) || val < 1) val = 1;
+      if (val > entry.maxQty) val = entry.maxQty;
+      entry.selectedQty = val;
+      updateBatchTotalQtyDisplay();
+      updateBatchActionPreview();
+    }
+
+    function updateBatchTotalQtyDisplay() {
+      const totalSelQty = (pendingBatchAction.items || []).reduce((sum, entry) => sum + (parseInt(entry.selectedQty, 10) || 1), 0);
+      document.getElementById('batchSelectedTotalQty').textContent = totalSelQty;
+    }
+
+    function closeBatchActionModal() {
+      document.getElementById('batchActionModal').classList.remove('active');
+    }
+
+    function updateBatchActionPreview() {
+      const batchItems = pendingBatchAction.items || [];
+      if (batchItems.length === 0) return;
+
+      const typeKor = pendingBatchAction.type === 'use' ? '사용' : '반납';
+      const proj = document.getElementById('batchActionProjectInput').value.trim();
+      const mgr = batchItems[0].group.manager || document.getElementById('headerManagerInput').value.trim() || '-';
+
+      const partsSummary = batchItems.map(entry => {
+        const g = entry.group;
+        const qty = parseInt(entry.selectedQty, 10) || 1;
+        const pure = String(g.partName || '').replace(/\s*\((중고|개인재고|개인제품)\)/g, '').trim();
+        return qty > 1 ? `${pure} (${qty}개)` : pure;
+      }).join(', ');
+
+      document.getElementById('batchActionKakaoPreview').textContent =
+        `부품 ${typeKor} (일괄 ${batchItems.length}건)\n담당자 : ${mgr}\n부품명 : ${partsSummary}\n내용 : ${proj || '-'}`;
+    }
+
+    function confirmBatchActionSubmit() {
+      const batchItems = pendingBatchAction.items || [];
+      if (batchItems.length === 0) {
+        alert('처리할 부품이 선택되지 않았습니다.');
+        return;
+      }
+
+      const proj = document.getElementById('batchActionProjectInput').value.trim();
+      if (!proj) {
+        alert('사이트(도서관) / 모델명 / 증상 내용을 입력해 주세요.');
+        return;
+      }
+
+      // 수량 유효성 검증
+      for (let i = 0; i < batchItems.length; i++) {
+        const entry = batchItems[i];
+        const qty = parseInt(entry.selectedQty, 10);
+        if (isNaN(qty) || qty < 1 || qty > entry.maxQty) {
+          alert(`"${entry.group.partName}" 처리 수량은 1 ~ ${entry.maxQty}개 사이로 입력해 주세요.`);
+          return;
+        }
+      }
+
+      const activeMgr = document.getElementById('headerManagerInput').value.trim() || '전체';
+      const mgr = batchItems[0].group.manager || activeMgr;
+
+      const payload = {
+        activeManager: activeMgr,
+        actionType: pendingBatchAction.type,
+        manager: mgr,
+        project: proj,
+        photoBase64: pendingBatchAction.photoBase64,
+        items: batchItems.map(entry => {
+          const g = entry.group;
+          return {
+            manager: g.manager,
+            partNo: g.partNo,
+            partName: g.partName,
+            category: g.category || '신품',
+            partType: g.partType || 'normal',
+            date: g.date,
+            qty: parseInt(entry.selectedQty, 10) || 1,
+            whQty: g.whQty,
+            sourceRowIds: (g.items || []).map(it => it.sourceRowId).filter(Boolean),
+            shipmentRowIdxs: (g.items || []).map(it => it.shipmentRowIdx).filter(Boolean)
+          };
+        })
+      };
+
+      closeBatchActionModal();
+      showLoading(true);
+
+      google.script.run
+        .withSuccessHandler(res => {
+          showLoading(false);
+          showToast(res.message);
+          selectedGroupKeys.clear();
+          if (Array.isArray(res.parts)) {
+            appData.parts = res.parts;
+            renderInventoryTable(appData.parts);
+          }
+          if (Array.isArray(res.shipments)) {
+            renderShipments(res.shipments);
+            saveClientCache();
+          } else {
+            loadMyShipments();
+          }
+        })
+        .withFailureHandler(onApiError)
+        .apiProcessBatchAction(payload);
+    }
+
+    // ==========================================
+    // [방법 B] AS 알림 자동 사용 연동 (Webhook / 전문 붙여넣기)
+    // ==========================================
+    function openAsIntegrationModal() {
+      const urlInput = document.getElementById('asWebhookUrlInput');
+      if (urlInput) {
+        urlInput.value = window.location.origin + '/api/webhook/as';
+      }
+      onAsTextInputChange();
+      document.getElementById('asIntegrationModal').classList.add('active');
+    }
+
+    function closeAsIntegrationModal() {
+      document.getElementById('asIntegrationModal').classList.remove('active');
+    }
+
+    function copyWebhookUrl() {
+      const urlInput = document.getElementById('asWebhookUrlInput');
+      if (!urlInput || !urlInput.value) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(urlInput.value).then(() => {
+          showToast('📋 Webhook URL이 클립보드에 복사되었습니다.');
+        }).catch(() => {
+          urlInput.select();
+          document.execCommand('copy');
+          showToast('📋 Webhook URL이 복사되었습니다.');
+        });
+      } else {
+        urlInput.select();
+        document.execCommand('copy');
+        showToast('📋 Webhook URL이 복사되었습니다.');
+      }
+    }
+
+    function pasteSampleAsText() {
+      const sample = `[AS처리완료]
+▶ 접수번호 : 119815
+▶ 도서관명 : 양평군스마트도서관(양평중앙)
+▶ 모델명 : EZ-990SL / 양평역(역사2층)
+▶ 처리자 : 이준혁
+▶ 증상 및 원인 : 윈도우즈 정상부팅후.usb장치로드가 되지 않음
+▶ 결과 : 메인보드 cpu 교체 완료
+
+🛠️ 사용한 부품:
+• CPU,Intel CORE I5-6500(tray),Intel, + Intel Cooler (CP0040002) - 1개
+• Main Board,IMB-195,ASROCK,LGA1151 (CP0040001) - 1개`;
+      document.getElementById('asNotificationTextInput').value = sample;
+      onAsTextInputChange();
+    }
+
+    function parseClientAsText(text) {
+      const res = {
+        receiptNo: '',
+        library: '',
+        model: '',
+        manager: '',
+        symptom: '',
+        resultDesc: '',
+        parts: []
+      };
+      if (!text) return res;
+
+      const lines = String(text).split(/\r?\n/);
+      let isPartSection = false;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+
+        if (line.includes('사용한 부품') || line.includes('부품 사용')) {
+          isPartSection = true;
+          continue;
+        }
+
+        const mReceipt = line.match(/(?:▶|-|•)?\s*접수번호\s*[:：]\s*(.+)/);
+        if (mReceipt) { res.receiptNo = mReceipt[1].trim(); continue; }
+
+        const mLib = line.match(/(?:▶|-|•)?\s*도서관(?:명)?\s*[:：]\s*(.+)/);
+        if (mLib) { res.library = mLib[1].trim(); continue; }
+
+        const mModel = line.match(/(?:▶|-|•)?\s*모델(?:명)?\s*[:：]\s*(.+)/);
+        if (mModel) { res.model = mModel[1].trim(); continue; }
+
+        const mMgr = line.match(/(?:▶|-|•)?\s*(?:처리자|담당자)\s*[:：]\s*(.+)/);
+        if (mMgr) { res.manager = mMgr[1].trim(); continue; }
+
+        const mSym = line.match(/(?:▶|-|•)?\s*증상(?:\s*및\s*원인)?\s*[:：]\s*(.+)/);
+        if (mSym) { res.symptom = mSym[1].trim(); continue; }
+
+        const mRes = line.match(/(?:▶|-|•)?\s*결과\s*[:：]\s*(.+)/);
+        if (mRes) { res.resultDesc = mRes[1].trim(); continue; }
+
+        const mCode = line.match(/^(?:•|-|\*)\s*(.+?)\s*\(([^()]+)\)\s*-\s*(\d+)\s*개?/) ||
+                      line.match(/^(.+?)\s*\(([^()]+)\)\s*-\s*(\d+)\s*개?/);
+        if (mCode && !line.startsWith('▶') && !line.startsWith('[')) {
+          res.parts.push({
+            name: mCode[1].trim(),
+            code: mCode[2].trim(),
+            qty: parseInt(mCode[3], 10) || 1
+          });
+          continue;
+        }
+
+        const mNoCode = line.match(/^(?:•|-|\*)\s*(.+?)\s*-\s*(\d+)\s*개?/) ||
+                        line.match(/^(.+?)\s*-\s*(\d+)\s*개?/);
+        if (mNoCode && isPartSection && !line.startsWith('▶') && !line.startsWith('[')) {
+          res.parts.push({
+            name: mNoCode[1].trim(),
+            code: '',
+            qty: parseInt(mNoCode[2], 10) || 1
+          });
+          continue;
+        }
+      }
+
+      return res;
+    }
+
+    function onAsTextInputChange() {
+      const text = document.getElementById('asNotificationTextInput').value.trim();
+      const previewBox = document.getElementById('asParsedPreviewBox');
+      const submitBtn = document.getElementById('submitAsWebhookBtn');
+
+      if (!text) {
+        previewBox.style.display = 'none';
+        submitBtn.disabled = true;
+        return;
+      }
+
+      const parsed = parseClientAsText(text);
+      document.getElementById('asPreviewLibrary').textContent = parsed.library || '(미기재)';
+      document.getElementById('asPreviewManager').textContent = parsed.manager || '(미기재)';
+      document.getElementById('asPreviewModel').textContent =
+        (parsed.model ? parsed.model + ' / ' : '') + (parsed.symptom || parsed.resultDesc || '-');
+
+      const partsListEl = document.getElementById('asPreviewPartsList');
+      partsListEl.innerHTML = '';
+
+      if (parsed.parts.length === 0) {
+        partsListEl.innerHTML = '<span style="color:#dc2626; font-size:12px;">⚠️ 사용한 부품 내역이 감지되지 않았습니다.</span>';
+        submitBtn.disabled = true;
+      } else {
+        parsed.parts.forEach(p => {
+          const itemDiv = document.createElement('div');
+          itemDiv.style.cssText = 'background:white; border:1px solid #cbd5e1; border-radius:6px; padding:4px 8px; font-size:12px; display:flex; justify-content:space-between; align-items:center;';
+          itemDiv.innerHTML = `<span>⚙️ <b>${escapeHtml(p.name)}</b> ${p.code ? '<span style="color:#64748b; font-size:11px;">(' + escapeHtml(p.code) + ')</span>' : ''}</span><span style="font-weight:700; color:var(--primary);">${escapeHtml(String(p.qty))}개</span>`;
+          partsListEl.appendChild(itemDiv);
+        });
+        submitBtn.disabled = false;
+      }
+
+      previewBox.style.display = 'block';
+    }
+
+    function submitAsNotification() {
+      const text = document.getElementById('asNotificationTextInput').value.trim();
+      if (!text) {
+        alert('AS 알림 내용 또는 데이터를 입력해 주세요.');
+        return;
+      }
+
+      const parsed = parseClientAsText(text);
+      if (parsed.parts.length === 0) {
+        alert('사용한 부품 내역이 분석되지 않았습니다.');
+        return;
+      }
+
+      const confirmMsg = `[AS 완료 부품 사용 처리]\n\n• 도서관: ${parsed.library || '-'}\n• 처리자: ${parsed.manager || '-'}\n• 부품: ${parsed.parts.length}개 품목\n\n위 내용으로 부품 사용 처리 및 카카오워크 발송을 진행하시겠습니까?`;
+      if (!confirm(confirmMsg)) return;
+
+      closeAsIntegrationModal();
+      showLoading(true);
+
+      google.script.run
+        .withSuccessHandler(res => {
+          showLoading(false);
+          if (res.success) {
+            alert('✅ ' + (res.message || 'AS 사용 처리가 성공적으로 완료되었습니다.'));
+            document.getElementById('asNotificationTextInput').value = '';
+            onAsTextInputChange();
+            loadMyShipments();
+          } else {
+            alert('⚠️ 처리 실패: ' + (res.message || '알 수 없는 오류가 발생했습니다.'));
+          }
+        })
+        .withFailureHandler(onApiError)
+        .apiProcessAsWebhook(text);
+    }
+
+    // ==========================================
+    // 사용 / 반납 모달 & 수량 지정 제어
+    // ==========================================
+    function openActionModal(type, group) {
+      pendingAction.type = type;
+      pendingAction.group = group;
+      pendingAction.photoBase64 = '';
+
+      const isUse = type === 'use';
+      document.getElementById('actionModalTitle').textContent = isUse ? '✅ 부품 사용 완료 처리' : '🔄 부품 반납 처리';
+
+      const confirmBtn = document.getElementById('confirmActionBtn');
+      if (confirmBtn) {
+        confirmBtn.style.background = isUse ? '#059669' : '#dc2626';
+        confirmBtn.textContent = isUse ? '사용 확인 및 전송' : '반납 확인 및 전송';
+      }
+
+      const maxQty = group.totalQty || 1;
+      const qtyInput = document.getElementById('actionQtyInput');
+      qtyInput.max = maxQty;
+      qtyInput.value = maxQty;
+      document.getElementById('actionMaxQtyBadge').textContent = `보유 ${maxQty}개 (${group.category || '신품'})`;
+
+      document.getElementById('actionProjectInput').value = group.project || '';
+      document.getElementById('actionPhotoInput').value = '';
+      document.getElementById('actionPhotoPreview').style.display = 'none';
+      document.getElementById('actionPhotoLabel').textContent = '클릭하여 사진 촬영 또는 갤러리 선택';
+
+      updateActionPreview();
+      document.getElementById('actionModal').classList.add('active');
+    }
+
+    function closeActionModal() {
+      document.getElementById('actionModal').classList.remove('active');
+    }
+
+    function stepActionQty(delta) {
+      const group = pendingAction.group;
+      if (!group) return;
+      const input = document.getElementById('actionQtyInput');
+      let val = (parseInt(input.value, 10) || 1) + delta;
+      if (val < 1) val = 1;
+      if (val > group.totalQty) val = group.totalQty;
+      input.value = val;
+      updateActionPreview();
+    }
+
+    function setActionQtyToMax() {
+      const group = pendingAction.group;
+      if (!group) return;
+      document.getElementById('actionQtyInput').value = group.totalQty;
+      updateActionPreview();
+    }
+
+    function onActionQtyInputChange() {
+      const group = pendingAction.group;
+      if (!group) return;
+      const input = document.getElementById('actionQtyInput');
+      let val = parseInt(input.value, 10);
+      if (isNaN(val) || val < 1) val = 1;
+      if (val > group.totalQty) val = group.totalQty;
+      input.value = val;
+      updateActionPreview();
+    }
+
+    function updateActionPreview() {
+      if (!pendingAction.group) return;
+      const group = pendingAction.group;
+      const typeKor = pendingAction.type === 'use' ? '사용' : '반납';
+      const proj = document.getElementById('actionProjectInput').value.trim();
+      const qty = parseInt(document.getElementById('actionQtyInput').value, 10) || 1;
+      const purePartName = String(group.partName || '').replace(/\s*\((중고|개인재고|개인제품)\)/g, '').trim();
+      const partDisplay = qty > 1 ? `${purePartName} (${qty}개)` : purePartName;
+
+      document.getElementById('actionKakaoPreview').textContent =
+        `부품 ${typeKor}\n담당자 : ${group.manager}\n부품명 : ${partDisplay}\n내용 : ${proj || '-'}`;
+    }
+
+    function confirmActionSubmit() {
+      const group = pendingAction.group;
+      if (!group) return;
+
+      const qty = parseInt(document.getElementById('actionQtyInput').value, 10) || 1;
+      if (qty < 1 || qty > group.totalQty) {
+        alert(`처리 수량은 1개 이상 ${group.totalQty}개 이하이어야 합니다.`);
+        return;
+      }
+
+      const activeMgr = document.getElementById('headerManagerInput').value.trim() || '전체';
+
+      const payload = {
+        activeManager: activeMgr,
+        manager: group.manager,
+        partNo: group.partNo,
+        partName: group.partName,
+        category: group.category || '신품',
+        partType: group.partType || 'normal',
+        date: group.date,
+        qty: qty,
+        totalQty: group.totalQty,
+        whQty: group.whQty,
+        project: document.getElementById('actionProjectInput').value.trim(),
+        photoBase64: pendingAction.photoBase64,
+        sourceRowIds: (group.items || []).map(it => it.sourceRowId).filter(Boolean),
+        shipmentRowIdxs: (group.items || []).map(it => it.shipmentRowIdx).filter(Boolean)
+      };
+
+      closeActionModal();
+      showLoading(true);
+
+      const runner = google.script.run
+        .withSuccessHandler(res => {
+          showLoading(false);
+          showToast(res.message);
+          if (Array.isArray(res.parts)) {
+            appData.parts = res.parts;
+            renderInventoryTable(appData.parts);
+          }
+          if (Array.isArray(res.shipments)) {
+            renderShipments(res.shipments);
+            saveClientCache();
+          } else {
+            loadMyShipments();
+          }
+        })
+        .withFailureHandler(onApiError);
+
+      if (pendingAction.type === 'use') {
+        runner.apiProcessUse(payload);
+      } else {
+        runner.apiProcessReturn(payload);
+      }
+    }
+
+    function handlePhotoPreview(input, previewId, labelId) {
+      const file = input.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxDim = 800; // 업로드 속도 개선을 위해 800px 최적화
+          let w = img.width;
+          let h = img.height;
+          if (w > h && w > maxDim) {
+            h = Math.round(h * (maxDim / w));
+            w = maxDim;
+          } else if (h > maxDim) {
+            w = Math.round(w * (maxDim / h));
+            h = maxDim;
+          }
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+
+          const previewEl = document.getElementById(previewId);
+          previewEl.src = dataUrl;
+          previewEl.style.display = 'block';
+          document.getElementById(labelId).textContent = '✅ 사진 첨부 완료 (클릭 시 변경)';
+
+          if (previewId === 'shipPhotoPreview') {
+            shipPhotoBase64 = dataUrl;
+          } else if (previewId === 'batchActionPhotoPreview') {
+            pendingBatchAction.photoBase64 = dataUrl;
+          } else {
+            pendingAction.photoBase64 = dataUrl;
+          }
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ==========================================
+    // 중고 버튼 단독 토글 & 부품 검색 구현
+    // ==========================================
+    function toggleBatchUsedType() {
+      currentBatchType = (currentBatchType === 'used') ? 'normal' : 'used';
+      const batchBtn = document.getElementById('batchType_used');
+      const hint = document.getElementById('batchTypeHint');
+      if (batchBtn) {
+        batchBtn.classList.toggle('active', currentBatchType === 'used');
+        batchBtn.innerHTML = currentBatchType === 'used' ? '📦 중고 선택됨 (해제 시 클릭)' : '📦 중고 선택';
+      }
+      if (hint) {
+        hint.textContent = currentBatchType === 'used'
+          ? '현재 모든 출하 품목이 [중고]로 분류 기록됩니다 (창고수량 체크 제외).'
+          : '미선택 시 기본 [신품]으로 분류 기록됩니다.';
+      }
+
+      document.querySelectorAll('.part-item-block').forEach(b => {
+        const id = parseInt(b.id.replace('partRow_', ''), 10);
+        if (id) {
+          setPartType(id, currentBatchType);
+        }
+      });
+    }
+
+    function toggleItemUsedType(id) {
+      const typeInput = document.getElementById(`partType_${id}`);
+      const cur = typeInput ? typeInput.value : 'normal';
+      const next = (cur === 'used') ? 'normal' : 'used';
+      setPartType(id, next);
+    }
+
+    function setPartType(id, type) {
+      const typeInput = document.getElementById(`partType_${id}`);
+      if (typeInput) typeInput.value = type;
+
+      const usedBtn = document.getElementById(`typeBtn_used_${id}`);
+      if (usedBtn) {
+        usedBtn.classList.toggle('active', type === 'used');
+        usedBtn.innerHTML = type === 'used' ? '📦 중고 선택됨' : '📦 중고';
+      }
+
+      const searchInput = document.getElementById(`partSearch_${id}`);
+      const nameInput = document.getElementById(`partName_${id}`);
+      const baseNameInput = document.getElementById(`basePartName_${id}`);
+      const notice = document.getElementById(`stockNotice_${id}`);
+
+      let rawName = (baseNameInput ? baseNameInput.value : '') || (nameInput ? nameInput.value : '') || (searchInput ? searchInput.value : '');
+      rawName = rawName.replace(/\s*\((중고|개인재고|개인제품)\)$/, '').trim();
+      if (baseNameInput) baseNameInput.value = rawName;
+      if (nameInput) nameInput.value = rawName;
+      if (searchInput && rawName) searchInput.value = rawName;
+
+      if (type === 'used') {
+        if (notice) {
+          notice.innerHTML = '<span style="color:#d97706; font-weight:700;">📦 분류: [중고] 기록 (창고수량 체크 및 차감 제외)</span>';
+        }
+      } else {
+        const codeInput = document.getElementById(`partCode_${id}`);
+        const code = codeInput ? codeInput.value.trim() : '';
+        const part = appData.parts.find(p => (rawName && p.name === rawName) || (code && p.code === code));
+        if (notice) {
+          if (part && part.stock !== undefined && part.stock !== '확인필요') {
+            const color = part.stock > 0 ? '#27ae60' : '#e74c3c';
+            notice.innerHTML = `<span style="color:${color}; font-weight:700;">현재 창고 재고: ${part.stock}개</span> (분류: 신품)${part.location ? ` · 위치: ${escapeHtml(part.location)}` : ''}`;
+          } else {
+            notice.innerHTML = '<span style="color:#64748b;">분류: [신품] 기록</span>';
+          }
+        }
+      }
+    }
+
+    function addPartRow() {
+      partRowCounter++;
+      const id = partRowCounter;
+      createPartRowDom(id);
+      updateSubmitButtonText();
+    }
+
+    function createPartRowDom(id) {
+      const commonProject = document.getElementById('commonProjectInput').value.trim();
+      const isUsed = (currentBatchType === 'used');
+      const block = document.createElement('div');
+      block.className = 'part-item-block';
+      block.id = `partRow_${id}`;
+      block.innerHTML = `
+        <div class="item-header">
+          <span>📦 부품 #${document.querySelectorAll('.part-item-block').length + 1}</span>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <button type="button" class="btn-type-used ${isUsed ? 'active' : ''}" id="typeBtn_used_${id}" onclick="toggleItemUsedType(${id})" style="padding:5px 10px; font-size:12px;">
+              ${isUsed ? '📦 중고 선택됨' : '📦 중고'}
+            </button>
+            <input type="hidden" class="item-part-type" id="partType_${id}" value="${currentBatchType}">
+            <button type="button" class="btn-delete-row" onclick="removePartRow(${id})">✕ 삭제</button>
+          </div>
+        </div>
+        <div class="item-row">
+          <div style="position:relative;">
+            <input type="text" class="form-control item-part-search" id="partSearch_${id}" placeholder="부품명 또는 부품코드 검색..." autocomplete="off" oninput="onPartSearchInput(${id})" onfocus="onPartSearchFocus(${id})" onclick="onPartSearchFocus(${id})" required>
+            <input type="hidden" class="item-part-name" id="partName_${id}">
+            <input type="hidden" class="item-base-name" id="basePartName_${id}">
+            <input type="hidden" class="item-part-code" id="partCode_${id}">
+            <div class="part-search-dropdown" id="partDropdown_${id}"></div>
+          </div>
+          <div>
+            <input type="number" class="form-control item-qty" min="1" value="1" placeholder="수량" required oninput="updateSubmitButtonText()">
+          </div>
+        </div>
+        <div class="stock-badge-notice" id="stockNotice_${id}"></div>
+        <div style="margin-bottom:4px;">
+          <input type="text" class="form-control item-project" placeholder="프로젝트(도서관) / 모델명&설치위치 / 증상" value="${escapeHtml(commonProject)}" oninput="this.dataset.manuallyEdited='true'">
+        </div>
+      `;
+      document.getElementById('partItemsList').appendChild(block);
+      setPartType(id, currentBatchType);
+    }
+
+    function removePartRow(id) {
+      const rows = document.querySelectorAll('.part-item-block');
+      if (rows.length <= 1) {
+        alert('최소 1개 이상의 부품이 등록되어야 합니다.');
+        return;
+      }
+      const el = document.getElementById(`partRow_${id}`);
+      if (el) el.remove();
+
+      document.querySelectorAll('.part-item-block').forEach((b, idx) => {
+        b.querySelector('.item-header span').textContent = `📦 부품 #${idx + 1}`;
+      });
+      updateSubmitButtonText();
+    }
+
+    function onPartSearchInput(id) {
+      const input = document.getElementById(`partSearch_${id}`);
+      const baseNameInput = document.getElementById(`basePartName_${id}`);
+      const q = (input.value || '').toLowerCase().trim();
+      const cleanQ = q.replace(/\s*\((중고|개인재고)\)$/, '').trim();
+      if (baseNameInput) baseNameInput.value = input.value.replace(/\s*\((중고|개인재고)\)$/, '').trim();
+      renderPartDropdown(id, cleanQ);
+    }
+
+    function onPartSearchFocus(id) {
+      const input = document.getElementById(`partSearch_${id}`);
+      const q = (input.value || '').toLowerCase().trim();
+      const cleanQ = q.replace(/\s*\((중고|개인재고)\)$/, '').trim();
+      renderPartDropdown(id, cleanQ);
+    }
+
+    function renderPartDropdown(id, query) {
+      const dropdown = document.getElementById(`partDropdown_${id}`);
+      if (!dropdown) return;
+
+      const parts = appData.parts || [];
+      let matches = [];
+
+      if (!query) {
+        matches = parts.slice(0, 20);
+      } else {
+        matches = parts.filter(p => {
+          const name = (p.name || '').toLowerCase();
+          const code = (p.code || '').toLowerCase();
+          const spec = (p.spec || '').toLowerCase();
+          return name.includes(query) || code.includes(query) || spec.includes(query);
+        }).slice(0, 30);
+      }
+
+      dropdown.innerHTML = '';
+      if (matches.length === 0) {
+        dropdown.innerHTML = `<div class="part-search-empty">일치하는 재고 부품이 없습니다. (직접 입력으로 사용)</div>`;
+        dropdown.style.display = 'block';
+        document.getElementById(`partName_${id}`).value = document.getElementById(`partSearch_${id}`).value;
+        document.getElementById(`partCode_${id}`).value = '';
+        return;
+      }
+
+      matches.forEach(p => {
+        const itemEl = document.createElement('div');
+        itemEl.className = 'part-search-item';
+        const isPositive = p.stock > 0;
+        const stockColor = isPositive ? '#27ae60' : '#e74c3c';
+        itemEl.innerHTML = `
+          <div class="psi-title">${escapeHtml(p.name)}</div>
+          <div class="psi-details">
+            <span class="psi-code">코드: <b>${escapeHtml(p.code || '-')}</b></span>
+            <span class="psi-stock" style="color:${stockColor}; font-weight:700;">재고: ${p.stock}개</span>
+            ${p.location ? `<span class="psi-loc">위치: ${escapeHtml(p.location)}</span>` : ''}
+          </div>
+        `;
+        itemEl.onmousedown = function(e) {
+          e.preventDefault();
+          selectPartForItem(id, p);
+        };
+        dropdown.appendChild(itemEl);
+      });
+
+      dropdown.style.display = 'block';
+    }
+
+    function selectPartForItem(id, part) {
+      const codeInput = document.getElementById(`partCode_${id}`);
+      const baseNameInput = document.getElementById(`basePartName_${id}`);
+      const dropdown = document.getElementById(`partDropdown_${id}`);
+      const typeInput = document.getElementById(`partType_${id}`);
+      const type = typeInput ? typeInput.value : currentBatchType;
+
+      if (baseNameInput) baseNameInput.value = part.name;
+      if (codeInput) codeInput.value = part.code || '';
+      if (dropdown) dropdown.style.display = 'none';
+
+      setPartType(id, type);
+    }
+
+    function onCommonProjectChange() {
+      const val = document.getElementById('commonProjectInput').value;
+      document.querySelectorAll('.item-project').forEach(input => {
+        if (!input.dataset.manuallyEdited) {
+          input.value = val;
+        }
+      });
+    }
+
+    function updateSubmitButtonText() {
+      const rows = document.querySelectorAll('.part-item-block');
+      let totalQty = 0;
+      rows.forEach(r => {
+        const q = parseInt(r.querySelector('.item-qty').value, 10) || 1;
+        totalQty += q;
+      });
+      document.getElementById('submitBatchBtn').textContent = `🚀 부품 ${rows.length}종류 (총 ${totalQty}개) 출하 및 카카오워크 발송`;
+    }
+
+    function submitBatchShipment(e) {
+      e.preventDefault();
+      const manager = document.getElementById('shipManagerInput').value.trim();
+
+      if (!manager || manager === '전체') {
+        alert('출하 담당자 이름을 올바르게 입력해 주세요.');
+        document.getElementById('shipManagerInput').focus();
+        return;
+      }
+      const rows = document.querySelectorAll('.part-item-block');
+      const items = [];
+
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        const searchInput = r.querySelector('.item-part-search');
+        const nameInput = r.querySelector('.item-part-name');
+        const baseNameInput = r.querySelector('.item-base-name');
+        const codeInput = r.querySelector('.item-part-code');
+        const typeInput = r.querySelector('.item-part-type');
+        const partType = (typeInput ? typeInput.value : 'normal');
+        const category = (partType === 'used') ? '중고' : '신품';
+
+        let rawName = (baseNameInput ? baseNameInput.value : '') || (nameInput ? nameInput.value : '') || (searchInput ? searchInput.value : '');
+        rawName = rawName.replace(/\s*\((중고|개인재고|개인제품)\)$/, '').trim();
+        const partCode = codeInput ? codeInput.value.trim() : '';
+        const qty = parseInt(r.querySelector('.item-qty').value, 10) || 1;
+        let project = r.querySelector('.item-project').value.trim();
+
+        if (!rawName) {
+          alert('모든 부품명을 올바르게 검색/선택해 주세요.');
+          searchInput.focus();
+          return;
+        }
+
+        // 프로젝트 내용은 순수하게 유지하고 분류('중고'/'신품')는 시트의 [분류] 열에 별도 기록
+        project = project.replace(/\s*\/\s*(\(중고\)|중고|사용후 재고 보충|개인재고|개인제품)$/, '').trim();
+
+        const part = appData.parts.find(p => p.name === rawName || (partCode && p.code === partCode));
+        items.push({
+          partName: rawName,
+          partNo: part ? part.code : partCode,
+          whQty: (partType === 'used' ? '' : (part ? part.stock : '')),
+          qty: qty,
+          project: project,
+          partType: partType,
+          category: category
+        });
+      }
+
+      const activeMgr = document.getElementById('headerManagerInput').value.trim() || '전체';
+
+      showLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          showLoading(false);
+          showToast(res.message);
+          document.getElementById('commonProjectInput').value = '';
+          document.getElementById('shipPhotoInput').value = '';
+          document.getElementById('shipPhotoPreview').style.display = 'none';
+          document.getElementById('shipPhotoLabel').textContent = '클릭하여 사진 촬영 또는 이미지 선택';
+          shipPhotoBase64 = '';
+          document.getElementById('partItemsList').innerHTML = '';
+          partRowCounter = 0;
+          currentBatchType = 'normal';
+          const batchBtn = document.getElementById('batchType_used');
+          if (batchBtn) {
+            batchBtn.classList.remove('active');
+            batchBtn.innerHTML = '📦 중고 선택';
+          }
+          const hint = document.getElementById('batchTypeHint');
+          if (hint) hint.textContent = '미선택 시 기본 [신품]으로 분류 기록됩니다.';
+          addPartRow();
+
+          if (Array.isArray(res.parts)) {
+            appData.parts = res.parts;
+            renderInventoryTable(appData.parts);
+          }
+          if (Array.isArray(res.managers)) {
+            appData.managers = res.managers;
+          }
+          switchTab('myParts');
+          if (Array.isArray(res.shipments)) {
+            renderShipments(res.shipments);
+            saveClientCache();
+          } else {
+            loadMyShipments();
+          }
+        })
+        .withFailureHandler(onApiError)
+        .apiProcessNewShipmentBatch({
+          activeManager: activeMgr,
+          manager: manager,
+          items: items,
+          photoBase64: shipPhotoBase64
+        });
+    }
+
+    // ==========================================
+    // QR 코드 실시간 카메라 스캔 및 개별 선택 로직
+    // ==========================================
+    let videoStream = null;
+    let animationFrameId = null;
+    let currentFacingMode = 'environment';
+    let isTorchOn = false;
+    let isScanningActive = false;
+
+    function openQrScannerModal() {
+      document.getElementById('qrScanModal').classList.add('active');
+      document.getElementById('qrCameraNotice').textContent = "카메라를 연결하는 중입니다...";
+      isScanningActive = true;
+      setTimeout(startQrScanner, 150);
+    }
+
+    function closeQrScannerModal() {
+      isScanningActive = false;
+      stopQrScanner();
+      document.getElementById('qrScanModal').classList.remove('active');
+    }
+
+    async function startQrScanner() {
+      if (!isScanningActive) return;
+      stopQrScanner();
+
+      const video = document.getElementById('qrVideo');
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const notice = document.getElementById('qrCameraNotice');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        notice.innerHTML = `
+          <div style="color:#e74c3c; font-weight:700; margin-bottom:4px;">⚠️ 실시간 카메라 스트림을 지원하지 않는 환경입니다.</div>
+          <div style="font-size:12px; color:var(--text-muted);">아래 <b>[📸 카메라로 바로 찍어 QR 인식]</b> 버튼을 누르면 기본 카메라가 바로 열립니다.</div>
+        `;
+        return;
+      }
+
+      const constraintsList = [
+        { video: { facingMode: { ideal: currentFacingMode }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+        { video: { facingMode: currentFacingMode }, audio: false },
+        { video: true, audio: false }
+      ];
+
+      let stream = null;
+      let lastErr = null;
+
+      for (const c of constraintsList) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia(c);
+          if (stream) break;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+
+      if (!stream) {
+        const errName = lastErr ? lastErr.name : '';
+        const errMsg = lastErr ? lastErr.message : '권한 확인 필요';
+        const isPermissionBlock = (errName === 'NotAllowedError' || errName === 'SecurityError' || /permission|denied|policy/i.test(errMsg));
+        notice.innerHTML = `
+          <div style="color:#e74c3c; font-weight:700; margin-bottom:4px;">⚠️ 실시간 카메라 연결이 차단되었습니다.</div>
+          <div style="font-size:12px; color:var(--text-muted); margin-bottom:6px;">(${escapeHtml(errName)}: ${escapeHtml(errMsg)})</div>
+          <div style="font-size:12px; color:#1e40af; background:#eff6ff; padding:8px; border-radius:8px; line-height:1.4;">
+            ${isPermissionBlock
+              ? '구글 앱스 스크립트 보안 정책 또는 브라우저 권한으로 실시간 미리보기가 차단되었습니다.<br>아래 <b>[📸 카메라로 바로 찍어 QR 인식]</b> 버튼을 누르면 휴대폰 카메라로 즉시 촬영·스캔됩니다.'
+              : '브라우저 카메라 권한을 확인하거나 아래 <b>[📸 카메라로 바로 찍어 QR 인식]</b> 버튼을 이용해 주세요.'}
+          </div>
+        `;
+        return;
+      }
+
+      videoStream = stream;
+      video.srcObject = stream;
+      video.playsInline = true;
+      video.muted = true;
+      video.setAttribute('playsinline', 'true');
+      video.setAttribute('muted', 'true');
+      video.setAttribute('autoplay', 'true');
+
+      try {
+        await video.play();
+      } catch (playErr) {}
+
+      notice.textContent = "카메라를 QR 코드에 비추면 바로 자동 인식됩니다.";
+      document.getElementById('qrScanLaser').style.display = 'block';
+
+      let barcodeDetector = null;
+      if ('BarcodeDetector' in window) {
+        try {
+          barcodeDetector = new BarcodeDetector({ formats: ['qr_code'] });
+        } catch (e) {}
+      }
+
+      let lastScanTs = 0;
+
+      function scanFrame(ts) {
+        if (!isScanningActive || !videoStream) return;
+
+        // 모바일 CPU 부하 방지를 위해 약 120ms 간격으로 스캔
+        if (ts && ts - lastScanTs < 120) {
+          animationFrameId = requestAnimationFrame(scanFrame);
+          return;
+        }
+        lastScanTs = ts || Date.now();
+
+        if (video.readyState >= video.HAVE_CURRENT_DATA && video.videoWidth > 0) {
+          const vw = video.videoWidth;
+          const vh = video.videoHeight;
+          const scale = vw > 640 ? (640 / vw) : 1;
+          canvas.width = Math.round(vw * scale);
+          canvas.height = Math.round(vh * scale);
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+          if (barcodeDetector) {
+            barcodeDetector.detect(video)
+              .then(barcodes => {
+                if (barcodes && barcodes.length > 0 && barcodes[0].rawValue) {
+                  onQrScanSuccess(barcodes[0].rawValue);
+                } else {
+                  scanWithJsQR();
+                }
+              })
+              .catch(() => scanWithJsQR());
+          } else {
+            scanWithJsQR();
+          }
+        } else {
+          animationFrameId = requestAnimationFrame(scanFrame);
+        }
+      }
+
+      function scanWithJsQR() {
+        if (!isScanningActive) return;
+        if (typeof jsQR !== 'undefined' && canvas.width > 0 && canvas.height > 0) {
+          try {
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const code = jsQR(imageData.data, imageData.width, imageData.height, {
+              inversionAttempts: "attemptBoth"
+            });
+            if (code && code.data && code.data.trim()) {
+              onQrScanSuccess(code.data.trim());
+              return;
+            }
+          } catch (e) {}
+        }
+        animationFrameId = requestAnimationFrame(scanFrame);
+      }
+
+      animationFrameId = requestAnimationFrame(scanFrame);
+    }
+
+    function stopQrScanner() {
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
+      if (videoStream) {
+        videoStream.getTracks().forEach(track => {
+          try { track.stop(); } catch (e) {}
+        });
+        videoStream = null;
+      }
+      const video = document.getElementById('qrVideo');
+      if (video) {
+        video.srcObject = null;
+      }
+      const laser = document.getElementById('qrScanLaser');
+      if (laser) laser.style.display = 'none';
+      isTorchOn = false;
+      const torchBtn = document.getElementById('btnToggleTorch');
+      if (torchBtn) torchBtn.textContent = '🔦 플래시';
+    }
+
+    function switchCamera() {
+      currentFacingMode = (currentFacingMode === 'environment') ? 'user' : 'environment';
+      showToast(currentFacingMode === 'environment' ? '후면 카메라로 전환' : '전면 카메라로 전환');
+      startQrScanner();
+    }
+
+    function toggleTorch() {
+      if (!videoStream) {
+        showToast('카메라가 활성화되어 있지 않습니다.');
+        return;
+      }
+      const track = videoStream.getVideoTracks()[0];
+      if (!track) return;
+      const capabilities = track.getCapabilities ? track.getCapabilities() : {};
+      if (!capabilities.torch) {
+        showToast('이 기기는 플래시 제어를 지원하지 않습니다.');
+        return;
+      }
+      isTorchOn = !isTorchOn;
+      track.applyConstraints({ advanced: [{ torch: isTorchOn }] })
+        .then(() => {
+          document.getElementById('btnToggleTorch').textContent = isTorchOn ? '🔦 플래시 끄기' : '🔦 플래시';
+        })
+        .catch(() => showToast('플래시 설정 실패'));
+    }
+
+    function onQrScanSuccess(decodedText) {
+      if (!isScanningActive) return;
+      isScanningActive = false;
+      try { if (navigator.vibrate) navigator.vibrate(100); } catch (e) {}
+      closeQrScannerModal();
+      handleScannedQrText(decodedText);
+    }
+
+    function onQrFileSelected(input) {
+      if (!input.files || input.files.length === 0) return;
+      const file = input.files[0];
+
+      showLoading(true);
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          // 고해상도 스마트폰 사진(12MP+)도 빠르게 디코딩되도록 최대 1200px로 리사이징
+          const maxDim = 1200;
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          let decodedText = '';
+          if (typeof jsQR !== 'undefined') {
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const res = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: "attemptBoth" });
+            if (res && res.data) decodedText = res.data;
+          }
+
+          if (decodedText) {
+            showLoading(false);
+            closeQrScannerModal();
+            handleScannedQrText(decodedText);
+          } else if (typeof Html5Qrcode !== 'undefined') {
+            const html5Scanner = new Html5Qrcode("qrFileDecoderTmp");
+            html5Scanner.scanFile(file, false)
+              .then(text => {
+                showLoading(false);
+                closeQrScannerModal();
+                handleScannedQrText(text);
+              })
+              .catch(() => {
+                showLoading(false);
+                alert('사진에서 QR 코드를 인식하지 못했습니다. QR 코드가 선명하게 나오도록 다시 촬영해 주세요.');
+              });
+          } else {
+            showLoading(false);
+            alert('사진에서 QR 코드를 인식하지 못했습니다.');
+          }
+          input.value = '';
+        };
+        img.onerror = function() {
+          showLoading(false);
+          input.value = '';
+          alert('이미지를 불러오지 못했습니다.');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function parseQrContent(rawText) {
+      if (!rawText) return [];
+      const text = rawText.trim();
+      const results = [];
+
+      try {
+        const parsed = JSON.parse(text);
+        const items = Array.isArray(parsed) ? parsed : (parsed.parts || parsed.items || [parsed]);
+        items.forEach(it => {
+          if (typeof it === 'string') {
+            results.push(resolvePartInfo(it, 1));
+          } else if (it && typeof it === 'object') {
+            const code = it.code || it.partNo || it.partCode || '';
+            const name = it.name || it.partName || '';
+            const qty = parseInt(it.qty || it.quantity || it.count || 1, 10) || 1;
+            results.push(resolvePartInfo(code || name, qty, name, code));
+          }
+        });
+        if (results.length > 0) return results;
+      } catch(e) {}
+
+      const lines = text.split(/[\r\n]+/).map(l => l.trim()).filter(Boolean);
+      lines.forEach(line => {
+        let qty = 1;
+        let cleanLine = line;
+
+        const qtyMatch = cleanLine.match(/[\/,\*\x]\s*(\d+)\s*(개|EA)?$/i) || cleanLine.match(/\((\d+)\s*(개|EA)?\)$/i);
+        if (qtyMatch) {
+          qty = parseInt(qtyMatch[1], 10) || 1;
+          cleanLine = cleanLine.replace(qtyMatch[0], '').trim();
+        }
+
+        const subTokens = cleanLine.split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+        if (subTokens.length > 1) {
+          subTokens.forEach(token => {
+            results.push(resolvePartInfo(token, 1));
+          });
+        } else if (cleanLine) {
+          results.push(resolvePartInfo(cleanLine, qty));
+        }
+      });
+
+      return results;
+    }
+
+    function resolvePartInfo(query, qty, preferredName, preferredCode) {
+      const q = String(query || '').trim().toLowerCase();
+      let matched = null;
+
+      if (appData.parts && appData.parts.length > 0) {
+        matched = appData.parts.find(p => (p.code || '').toLowerCase() === q);
+        if (!matched) {
+          matched = appData.parts.find(p => (p.name || '').toLowerCase() === q);
+        }
+        if (!matched && q.length >= 2) {
+          matched = appData.parts.find(p => (p.code || '').toLowerCase().includes(q));
+        }
+        if (!matched && q.length >= 2) {
+          matched = appData.parts.find(p => (p.name || '').toLowerCase().includes(q));
+        }
+      }
+
+      if (matched) {
+        return {
+          code: matched.code,
+          name: matched.name,
+          spec: matched.spec || '',
+          stock: matched.stock,
+          location: matched.location || '',
+          qty: qty || 1
+        };
+      } else {
+        return {
+          code: preferredCode || '',
+          name: preferredName || query,
+          spec: '',
+          stock: '확인필요',
+          location: '',
+          qty: qty || 1
+        };
+      }
+    }
+
+    function handleScannedQrText(rawText) {
+      const parts = parseQrContent(rawText);
+      if (!parts || parts.length === 0) {
+        alert(`QR 코드에서 부품 정보를 찾을 수 없습니다.\n\n인식 내용:\n${rawText}`);
+        return;
+      }
+      currentScannedParts = parts;
+      renderQrPartsSelectionModal(parts);
+    }
+
+    function renderQrPartsSelectionModal(parts) {
+      const container = document.getElementById('qrPartsSelectionList');
+      container.innerHTML = '';
+      document.getElementById('qrResultModalTitle').textContent = `📦 QR 스캔 부품 선택 (총 ${parts.length}건)`;
+
+      parts.forEach((p, idx) => {
+        const itemCard = document.createElement('div');
+        itemCard.className = 'qr-part-select-card';
+        const isPositive = typeof p.stock === 'number' ? p.stock > 0 : false;
+        const stockText = typeof p.stock === 'number' ? `재고: ${p.stock}개` : `재고: ${p.stock}`;
+        const stockColor = isPositive ? '#27ae60' : (typeof p.stock === 'number' ? '#e74c3c' : '#7f8c8d');
+
+        itemCard.innerHTML = `
+          <div style="display:flex; align-items:center; gap:10px; width:100%;">
+            <input type="checkbox" id="qrCheck_${idx}" class="qr-part-checkbox" checked onchange="updateQrConfirmButton()" style="width:20px; height:20px; cursor:pointer;">
+            <div style="flex:1;">
+              <div style="font-size:15px; font-weight:700; color:var(--text);">${escapeHtml(p.name)}</div>
+              <div style="font-size:12px; color:var(--text-muted); display:flex; gap:8px; margin-top:2px;">
+                <span>코드: <b>${escapeHtml(p.code || '-')}</b></span>
+                <span style="color:${stockColor}; font-weight:600;">${stockText}</span>
+                ${p.location ? `<span>(${escapeHtml(p.location)})</span>` : ''}
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:4px;">
+              <span style="font-size:12px; font-weight:600;">수량:</span>
+              <input type="number" id="qrQty_${idx}" min="1" value="${p.qty || 1}" class="form-control" style="width:60px; padding:6px; text-align:center; font-weight:700;" oninput="updateQrConfirmButton()">
+            </div>
+          </div>
+        `;
+        container.appendChild(itemCard);
+      });
+
+      updateQrConfirmButton();
+      document.getElementById('qrResultModal').classList.add('active');
+    }
+
+    function updateQrConfirmButton() {
+      const checkboxes = document.querySelectorAll('.qr-part-checkbox');
+      let checkedCount = 0;
+      checkboxes.forEach(cb => { if (cb.checked) checkedCount++; });
+      const btn = document.getElementById('btnConfirmQrParts');
+      btn.textContent = `선택한 ${checkedCount}개 부품 출하 등록에 추가`;
+      btn.disabled = checkedCount === 0;
+      btn.style.opacity = checkedCount === 0 ? '0.5' : '1';
+    }
+
+    function toggleAllQrCheck(check) {
+      document.querySelectorAll('.qr-part-checkbox').forEach(cb => {
+        cb.checked = check;
+      });
+      updateQrConfirmButton();
+    }
+
+    function closeQrResultModal() {
+      document.getElementById('qrResultModal').classList.remove('active');
+    }
+
+    function confirmQrPartsSelection() {
+      const checkboxes = document.querySelectorAll('.qr-part-checkbox');
+      let addedCount = 0;
+
+      checkboxes.forEach((cb, idx) => {
+        if (cb.checked && currentScannedParts[idx]) {
+          const p = Object.assign({}, currentScannedParts[idx]);
+          const qtyInput = document.getElementById(`qrQty_${idx}`);
+          p.qty = parseInt(qtyInput ? qtyInput.value : 1, 10) || 1;
+          addPartRowWithData(p);
+          addedCount++;
+        }
+      });
+
+      closeQrResultModal();
+      switchTab('newShipment');
+      showToast(`총 ${addedCount}개 부품이 출하 등록에 추가되었습니다.`);
+    }
+
+    function addPartRowWithData(part) {
+      const rows = document.querySelectorAll('.part-item-block');
+      let targetId = null;
+
+      if (rows.length === 1) {
+        const firstRow = rows[0];
+        const searchInput = firstRow.querySelector('.item-part-search');
+        if (!searchInput.value.trim()) {
+          targetId = parseInt(firstRow.id.replace('partRow_', ''), 10);
+        }
+      }
+
+      if (!targetId) {
+        partRowCounter++;
+        targetId = partRowCounter;
+        createPartRowDom(targetId);
+      }
+
+      selectPartForItem(targetId, part);
+      const rowEl = document.getElementById(`partRow_${targetId}`);
+      if (rowEl && part.qty) {
+        rowEl.querySelector('.item-qty').value = part.qty;
+      }
+      updateSubmitButtonText();
+    }
+
+    // ==========================================
+    // 창고 재고 검색 (DocumentFragment로 고속 렌더링)
+    // ==========================================
+    function renderInventoryTable(parts) {
+      const tbody = document.getElementById('inventoryTableBody');
+      tbody.innerHTML = '';
+      if (!parts || parts.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; padding:30px; color:var(--text-muted);">일치하는 부품이 없습니다.</td></tr>`;
+        return;
+      }
+      const fragment = document.createDocumentFragment();
+      parts.slice(0, 150).forEach(p => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(p.location || '-')}</td>
+          <td><b>${escapeHtml(p.code || '-')}</b></td>
+          <td>${escapeHtml(p.name)}</td>
+          <td style="text-align:right; font-weight:700; color:${p.stock <= 0 ? '#e74c3c' : '#2c3e50'}">${p.stock}</td>
+        `;
+        fragment.appendChild(tr);
+      });
+      tbody.appendChild(fragment);
+    }
+
+    let invFilterTimer = null;
+    function filterInventory() {
+      if (invFilterTimer) clearTimeout(invFilterTimer);
+      invFilterTimer = setTimeout(function() {
+        const q = (document.getElementById('invSearchInput').value || '').toLowerCase().trim();
+        const filtered = appData.parts.filter(p => {
+          const code = (p.code || '').toLowerCase();
+          const name = (p.name || '').toLowerCase();
+          const spec = (p.spec || '').toLowerCase();
+          const loc = (p.location || '').toLowerCase();
+          return !q || code.includes(q) || name.includes(q) || spec.includes(q) || loc.includes(q);
+        });
+        renderInventoryTable(filtered);
+      }, 100);
+    }
+
+    // ==========================================
+    // 탭 및 유틸리티
+    // ==========================================
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
+
+      if (tabId === 'myParts') {
+        document.querySelectorAll('.tab-btn')[0].classList.add('active');
+        document.getElementById('tab-myParts').classList.add('active');
+      } else if (tabId === 'newShipment') {
+        document.querySelectorAll('.tab-btn')[1].classList.add('active');
+        document.getElementById('tab-newShipment').classList.add('active');
+      } else if (tabId === 'inventory') {
+        document.querySelectorAll('.tab-btn')[2].classList.add('active');
+        document.getElementById('tab-inventory').classList.add('active');
+      }
+    }
+
+    function showLoading(show) {
+      document.getElementById('loadingSpinner').classList.toggle('active', show);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toastMsg');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    function onApiError(err) {
+      showLoading(false);
+      alert('오류가 발생했습니다: ' + err.message);
+    }
+  </script>
+</body>
+</html>

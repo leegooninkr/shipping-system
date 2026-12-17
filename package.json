@@ -1,0 +1,12 @@
+{
+  "name": "anrobotics-parts-webapp",
+  "version": "2.0.0",
+  "description": "앤로보틱스 자재 출하·사용·반납 초고속 독립 웹앱 및 미들웨어 (Google Sheets API v4 + KakaoWork)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

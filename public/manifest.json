@@ -1,0 +1,9 @@
+{
+  "name": "앤로보틱스 부품 수불 관리",
+  "short_name": "부품수불",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f9",
+  "theme_color": "#3b5998",
+  "lang": "ko"
+}
